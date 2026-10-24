@@ -15,6 +15,11 @@
 //! keyboard isn't confined.
 #![cfg_attr(all(target_os = "windows", not(debug_assertions)), windows_subsystem = "windows")]
 
+/// The process allocator: rusty_alloc (Remade With Rust), pure Rust. A double free aborts instead
+/// of handing one block to two owners.
+#[global_allocator]
+static ALLOC: rusty_alloc_api::RustyAlloc = rusty_alloc_api::RustyAlloc;
+
 #[cfg(all(feature = "windows7", any(feature = "wgpu", feature = "accessibility")))]
 compile_error!("windows7 requires --no-default-features (wgpu and accessibility must be disabled)");
 #[cfg(all(windows, feature = "windows7", not(target_vendor = "win7")))]

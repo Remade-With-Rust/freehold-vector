@@ -14,6 +14,7 @@ name = "vectorcraft-web"
 path = "src/main.rs"
 
 [dependencies]
+rusty_alloc-api = { workspace = true }
 vectorcraft-engine = { workspace = true }
 vectorcraft-ui-egui = { workspace = true }
 vectorcraft-format = { workspace = true }

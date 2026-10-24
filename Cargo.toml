@@ -1,6 +1,9 @@
 [workspace]
 resolver = "3"
 members = ["crates/*", "apps/*", "xtask"]
+# Vendored third-party crates (see vendor/*/PATCHED.md and vendor/*/VECTORCRAFT-PATCH.md): built as
+# patches, not workspace members.
+exclude = ["vendor"]
 default-members = ["crates/*", "apps/vectorcraft", "apps/vectorcraft-cli", "xtask"]
 
 [workspace.package]
@@ -125,6 +128,9 @@ lto = "thin"
 codegen-units = 1
 
 [patch.crates-io]
+# vello_cpu 0.2.0 with the multithreaded flush blocking instead of busy-waiting; see
+# vendor/vello_cpu/PATCHED.md. Remove once a vello_cpu release fixes it.
+vello_cpu = { path = "vendor/vello_cpu" }
 hayro-syntax = { git = "https://github.com/storytold/craft-libs", rev = "ca50d63b773c99f96e75c77ce5a1d21e7c9cda0d" }
 hayro-interpret = { git = "https://github.com/storytold/craft-libs", rev = "ca50d63b773c99f96e75c77ce5a1d21e7c9cda0d" }
 hayro-jbig2 = { git = "https://github.com/storytold/craft-libs", rev = "ca50d63b773c99f96e75c77ce5a1d21e7c9cda0d" }

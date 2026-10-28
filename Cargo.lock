@@ -3618,9 +3618,9 @@ dependencies = [
 
 [[package]]
 name = "rusty_alloc"
-version = "2.2.6"
+version = "2.2.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "318c1ca44267aa30e631ed57f8c1db3e25991374bdadc35d97db11b65faba496"
+checksum = "2068dabb25781e513db1e49f5c9848fa7c6cbfa6330880c50f64021a30aa70c8"
 dependencies = [
  "libc",
  "portable-atomic",
@@ -3629,9 +3629,9 @@ dependencies = [
 
 [[package]]
 name = "rusty_alloc-api"
-version = "2.2.6"
+version = "2.2.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "613568557b57208dff4fa2cdb1ada1bc98339d3cc3ab9533edd712c4946165b4"
+checksum = "459afe4dbfb04c034dce206b5db104b39b5dd174eb2233f769fa280a8cd70d6b"
 dependencies = [
  "rusty_alloc",
 ]

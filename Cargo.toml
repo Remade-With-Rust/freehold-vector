@@ -16,7 +16,7 @@ repository = "https://github.com/storytold/vectorcraft"
 [workspace.dependencies]
 # Remade With Rust: pure-Rust allocator (a double free aborts instead of handing one block to
 # two owners). Each program declares it once, in apps/*/src/main.rs; libraries never do.
-rusty_alloc-api = "2.2"
+rusty_alloc-api = "2.2.7"
 craft-pdf = { git = "https://github.com/storytold/craft-libs", rev = "ca50d63b773c99f96e75c77ce5a1d21e7c9cda0d", default-features = false, features = ["interpret", "write"] }
 craft-print = { git = "https://github.com/storytold/craft-libs", rev = "d991bf6792f8ade99c51358bf3c1d902c8cd96b5" }
 craft-docpath = { version = "0.1.0", git = "https://github.com/storytold/craft-libs", rev = "82a24b006eefa036b43c09a67fb9a3fbd17ffe63" }

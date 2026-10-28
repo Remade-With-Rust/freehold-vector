@@ -21,7 +21,7 @@ vello_cpu = { workspace = true }
 vello_common = { version = "0.2", default-features = false }
 image = { workspace = true }
 flate2 = { workspace = true }
-jpeg-encoder = { workspace = true }
+rusty_jpeg = { workspace = true }
 rusty_gif = { workspace = true }
 # TIFF LZW compression (MIT OR Apache-2.0; already used by the image crate's TIFF reader).
 weezl = "0.1"

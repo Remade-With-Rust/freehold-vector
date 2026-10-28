@@ -344,11 +344,11 @@ fn to_jpeg(samples: &[u8], space: ImageColorspace, width: u32, height: u32, qual
     match space {
         ImageColorspace::Cmyk => {
             let (w, h) = (u16::try_from(width).ok()?, u16::try_from(height).ok()?);
-            jpeg_encoder::Encoder::new(&mut out, quality).encode(samples, w, h, jpeg_encoder::ColorType::Cmyk).ok()?;
+            rusty_jpeg::encode::Encoder::new(&mut out, quality.clamp(1, 100)).encode(samples, w, h, rusty_jpeg::encode::ColorType::Cmyk).ok()?;
         }
         ImageColorspace::Rgb | ImageColorspace::Luma => {
             let t = if space == ImageColorspace::Rgb { ExtendedColorType::Rgb8 } else { ExtendedColorType::L8 };
-            image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, quality).encode(samples, width, height, t).ok()?;
+            out = vectorcraft_picture::jpeg_bytes(width, height, t, samples, quality).ok()?;
         }
     }
     Image::from_jpeg(out.into(), interpolate).ok()

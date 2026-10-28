@@ -9,10 +9,6 @@
 use std::io::Cursor;
 use std::sync::Arc;
 
-use zune_jpeg::zune_core::bytestream::ZCursor;
-use zune_jpeg::zune_core::colorspace::ColorSpace;
-use zune_jpeg::zune_core::options::DecoderOptions;
-
 use crate::ImageBlob;
 
 /// Most pixels a CMYK image is decoded with (256 MB of samples): larger ones decode as RGB.
@@ -44,12 +40,7 @@ fn pixels(width: u32, height: u32) -> Option<u64> {
 /// The number of colour components of JPEG `bytes` (its frame header); `None` when they aren't a
 /// JPEG.
 pub fn jpeg_components(bytes: &[u8]) -> Option<usize> {
-    if !bytes.starts_with(&[0xFF, 0xD8]) {
-        return None;
-    }
-    let mut d = zune_jpeg::JpegDecoder::new_with_options(ZCursor::new(bytes), DecoderOptions::default());
-    d.decode_headers().ok()?;
-    Some(d.info()?.components as usize)
+    vectorcraft_picture::jpeg_components(bytes)
 }
 
 fn is_tiff(bytes: &[u8]) -> bool {
@@ -251,31 +242,10 @@ fn sample_inks(inks: &Inks, x: f64, y: f64, size: u32) -> Option<[u8; 4]> {
 }
 
 /// The ink amounts of a four-component JPEG (its samples inverted back; YCCK converted to CMYK
-/// first, as JPEG readers do).
+/// first, as JPEG readers do), read by rusty_jpeg through vectorcraft-picture.
 fn jpeg_inks(bytes: &[u8]) -> Option<Inks> {
-    let mut d = zune_jpeg::JpegDecoder::new_with_options(ZCursor::new(bytes), DecoderOptions::default());
-    d.decode_headers().ok()?;
-    let space = d.input_colorspace()?;
-    if d.info()?.components != 4 || !matches!(space, ColorSpace::CMYK | ColorSpace::YCCK) {
-        return None;
-    }
-    let (w, h) = d.dimensions()?;
-    let (w, h) = (u32::try_from(w).ok()?, u32::try_from(h).ok()?);
+    let (w, h, data) = vectorcraft_picture::jpeg_inks(bytes, MAX_CMYK_PIXELS * 4)?;
     pixels(w, h)?;
-    d.set_options(DecoderOptions::default().jpeg_set_out_colorspace(space));
-    let mut data = d.decode().ok()?;
-    for p in data.as_chunks_mut::<4>().0 {
-        if space == ColorSpace::YCCK {
-            let [y, cb, cr] = [p[0], p[1], p[2]].map(f32::from);
-            // libjpeg's YCCK → CMYK: the complement of the YCbCr colour's RGB.
-            p[0] = (434.456 - y - 1.402 * cr).clamp(0.0, 255.0) as u8;
-            p[1] = (119.541 - y + 0.344 * cb + 0.714 * cr).clamp(0.0, 255.0) as u8;
-            p[2] = (481.816 - y - 1.772 * cb).clamp(0.0, 255.0) as u8;
-        }
-        for v in p.iter_mut() {
-            *v = 255 - *v;
-        }
-    }
     Inks::new(w, h, data)
 }
 
@@ -653,7 +623,7 @@ mod tests {
         let flat = [10u8, 40, 100, 20];
         let px: Vec<u8> = (0..16 * 16).flat_map(|_| flat).collect();
         let mut jpg = Vec::new();
-        jpeg_encoder::Encoder::new(&mut jpg, 100).encode(&px, 16, 16, jpeg_encoder::ColorType::Cmyk).unwrap();
+        rusty_jpeg::encode::Encoder::new(&mut jpg, 100).encode(&px, 16, 16, rusty_jpeg::encode::ColorType::Cmyk).unwrap();
         let b = ImageBlob::new("image/jpeg", jpg);
         assert_eq!(jpeg_components(&b.bytes), Some(4));
         assert!(b.is_cmyk());

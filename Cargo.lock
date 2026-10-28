@@ -2168,12 +2168,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "jpeg-encoder"
-version = "0.6.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b454d911ac55068f53495488d8ccd0646eaa540c033a28ee15b07838afafb01f"
-
-[[package]]
 name = "js-sys"
 version = "0.3.106"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3652,6 +3646,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "rusty_jpeg"
+version = "0.4.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "be28d8bd3e654c084ad60a03c34ef75678f06f8b8594680a8f8bbc525a1d3383"
+
+[[package]]
 name = "rusty_json_turbo"
 version = "0.3.2"
 source = "git+https://github.com/Remade-With-Rust/rusty_json_turbo?rev=fedea2aa8025f4d7fd4eb02ea6041fbbee4d4d34#fedea2aa8025f4d7fd4eb02ea6041fbbee4d4d34"
@@ -4625,6 +4625,7 @@ dependencies = [
  "flate2",
  "image",
  "proptest",
+ "rusty_jpeg",
  "rusty_png",
  "rusty_zstd",
 ]
@@ -4699,9 +4700,9 @@ version = "0.14.0"
 dependencies = [
  "hayro-ccitt",
  "image",
- "jpeg-encoder",
  "kurbo 0.13.1",
  "proptest",
+ "rusty_jpeg",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -4709,7 +4710,6 @@ dependencies = [
  "vectorcraft-color",
  "vectorcraft-geom",
  "vectorcraft-picture",
- "zune-jpeg",
 ]
 
 [[package]]
@@ -4874,12 +4874,12 @@ dependencies = [
  "craft-pdf",
  "flate2",
  "image",
- "jpeg-encoder",
  "krilla",
  "kurbo 0.13.1",
  "log",
  "md-5",
  "roxmltree 0.21.1",
+ "rusty_jpeg",
  "serde",
  "serde_json",
  "sha2",
@@ -4903,6 +4903,7 @@ version = "0.14.0"
 dependencies = [
  "image",
  "rusty_gif",
+ "rusty_jpeg",
  "rusty_png",
  "rusty_webp",
 ]
@@ -4927,11 +4928,11 @@ version = "0.14.0"
 dependencies = [
  "flate2",
  "image",
- "jpeg-encoder",
  "log",
  "proptest",
  "psd",
  "rusty_gif",
+ "rusty_jpeg",
  "serde_json",
  "tiff",
  "vectorcraft-brush",

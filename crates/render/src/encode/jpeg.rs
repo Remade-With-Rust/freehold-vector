@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 
-use jpeg_encoder::{ColorType, Density, Encoder};
+use rusty_jpeg::encode::{ColorType, Encoder, PixelDensity, PixelDensityUnit};
 use vectorcraft_color::cms::{self, lab};
 
 use crate::Rendered;
@@ -124,7 +124,7 @@ impl Default for JpegOptions {
 /// Encode `px` (`o.color_model`'s channels per pixel: RGB, CMYK ink amounts with 0 = no ink, or
 /// grey) at `quality` 0–100, with the resolution `ppi` (if any) in the JFIF header.
 pub fn encode(px: &[u8], width: u32, height: u32, quality: u8, ppi: Option<f64>, o: &JpegOptions) -> Result<Vec<u8>, String> {
-    let fail = |e: jpeg_encoder::EncodingError| format!("JPEG encoding failed: {e}");
+    let fail = |e: rusty_jpeg::encode::EncodingError| format!("JPEG encoding failed: {e}");
     let (Ok(w), Ok(h)) = (u16::try_from(width), u16::try_from(height)) else {
         return Err(format!("{width} × {height} pixels is too large for JPEG (at most 65535 pixels a side): lower the resolution"));
     };
@@ -135,7 +135,7 @@ pub fn encode(px: &[u8], width: u32, height: u32, quality: u8, ppi: Option<f64>,
     let mut enc = Encoder::new(&mut buf, quality.clamp(1, 100));
     if let Some(ppi) = ppi {
         let d = ppi.round().clamp(1.0, u16::MAX as f64) as u16;
-        enc.set_density(Density::Inch { x: d, y: d });
+        enc.set_density(PixelDensity { density: (d, d), unit: PixelDensityUnit::Inches });
     }
     match o.method {
         Method::Baseline => {}

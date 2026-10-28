@@ -209,17 +209,22 @@ fn source_pixels(bytes: &[u8], width: u32, height: u32) -> Result<Vec<u8>, Error
     let dimensions = if png {
         png_reader(bytes, u64::MAX).map(|r| (r.info().width, r.info().height))
     } else {
-        ImageReader::new(Cursor::new(bytes))
-            .with_guessed_format()
-            .map_err(|_| Error::Malformed("embedded image format"))?
-            .into_dimensions()
-            .map_err(|_| Error::Malformed("embedded image dimensions"))
+        let mut d = rusty_jpeg::decode::Decoder::new(bytes);
+        d.read_info().map_err(|_| Error::Malformed("embedded image dimensions"))?;
+        d.info().map(|i| (u32::from(i.width), u32::from(i.height))).ok_or(Error::Malformed("embedded image dimensions"))
     }?;
     if dimensions != (width, height) || width == 0 || height == 0 {
         return Err(Error::Malformed("embedded source and bitmap dimensions differ"));
     }
     if png {
         return png_rgba(bytes, MAX_PIXELS * 8);
+    }
+    match jpeg_rgba(bytes, MAX_PIXELS * 8) {
+        Ok(px) => return Ok(px),
+        // Damaged entropy-coded data, which rusty_jpeg refuses and zune-jpeg (`image`) conceals:
+        // decoded by `image`, as before.
+        Err(None) => {}
+        Err(Some(e)) => return Err(e),
     }
     let mut reader = ImageReader::with_format(Cursor::new(bytes), ImageFormat::Jpeg);
     let mut limits = image::Limits::default();
@@ -232,6 +237,55 @@ fn source_pixels(bytes: &[u8], width: u32, height: u32) -> Result<Vec<u8>, Error
         _ => Error::Malformed("embedded image decoding"),
     })?;
     Ok(decoded.into_rgba8().into_raw())
+}
+
+/// A JPEG's pixels as 8-bit RGBA, decoded by rusty_jpeg (Remade With Rust) within `max_bytes`,
+/// converted as the `image` crate converted them: grey to grey RGB, CMYK and YCCK without a
+/// profile. A file cut short (often only its end-of-image marker is missing) gives what was
+/// decoded. `Err(None)` for damaged entropy-coded data (a bad Huffman code, or data that still
+/// ends early), which the caller hands to `image`.
+fn jpeg_rgba(bytes: &[u8], max_bytes: u64) -> Result<Vec<u8>, Option<Error>> {
+    use rusty_jpeg::decode::{Decoder, Error as JpegError, PixelFormat};
+    let run = |data: &[u8]| {
+        let mut d = Decoder::new(data);
+        d.set_max_decoding_buffer_size(usize::try_from(max_bytes).unwrap_or(usize::MAX));
+        let px = d.decode()?;
+        d.info().map(|i| (px, i.pixel_format)).ok_or(JpegError::Format("JPEG without a frame".into()))
+    };
+    let decoded = match run(bytes) {
+        Err(JpegError::UnexpectedEof) => run(&[bytes, &[0xFF, 0xD9][..]].concat()),
+        other => other,
+    };
+    let (px, format) = match decoded {
+        Ok(d) => d,
+        Err(JpegError::UnexpectedEof) => return Err(None),
+        Err(JpegError::Format(m)) if m == "failed to decode huffman code" => return Err(None),
+        Err(_) => return Err(Some(Error::Malformed("embedded image decoding"))),
+    };
+    Ok(match format {
+        PixelFormat::L8 => px.iter().flat_map(|&g| [g, g, g, 255]).collect(),
+        PixelFormat::L16 => px
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .flat_map(|&c| {
+                let g = ((u32::from(u16::from_ne_bytes(c)) + 128) / 257) as u8;
+                [g, g, g, 255]
+            })
+            .collect(),
+        PixelFormat::RGB24 => px.as_chunks::<3>().0.iter().flat_map(|&[r, g, b]| [r, g, b, 255]).collect(),
+        PixelFormat::CMYK32 => px
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .flat_map(|&[c, m, y, k]| {
+                // Ink amounts (0 = no ink), converted without a profile as zune-jpeg did.
+                let k = 255 - u32::from(k);
+                let f = |ink: u8| ((255 - u32::from(ink)) * k / 255) as u8;
+                [f(c), f(m), f(y), 255]
+            })
+            .collect(),
+    })
 }
 
 /// A PNG reader (rusty_png, Remade With Rust) past the chunks before the pixel data, decoding

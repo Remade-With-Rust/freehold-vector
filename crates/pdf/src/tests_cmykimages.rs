@@ -17,7 +17,7 @@ use crate::*;
 /// `inks` (four bytes a pixel) as a CMYK JPEG: Adobe's inverted samples, with its marker.
 fn cmyk_jpeg(inks: &[u8], w: u16, h: u16) -> Vec<u8> {
     let mut out = Vec::new();
-    jpeg_encoder::Encoder::new(&mut out, 100).encode(inks, w, h, jpeg_encoder::ColorType::Cmyk).unwrap();
+    rusty_jpeg::encode::Encoder::new(&mut out, 100).encode(inks, w, h, rusty_jpeg::encode::ColorType::Cmyk).unwrap();
     out
 }
 

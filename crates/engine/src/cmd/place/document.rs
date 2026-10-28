@@ -178,17 +178,15 @@ fn preview(doc: &Document, art: &Node, frame: Rect) -> Option<Vec<u8>> {
         })
         .collect();
     let rgba = image::RgbaImage::from_raw(w, h, px)?;
-    let mut out = vec![];
     // Opaque but for the edge's anti-aliasing (an artboard drawn to whole pixels) and compositing's
     // rounding: JPEG.
     let inner = |x: u32, y: u32| x > 0 && y > 0 && x + 1 < w && y + 1 < h;
     if rgba.enumerate_pixels().all(|(x, y, p)| p[3] >= 250 || !inner(x, y)) {
         let rgb = image::DynamicImage::ImageRgba8(rgba).to_rgb8();
-        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 80).encode_image(&rgb).ok()?;
+        vectorcraft_picture::jpeg_bytes(rgb.width(), rgb.height(), image::ExtendedColorType::Rgb8, rgb.as_raw(), 80).ok()
     } else {
-        out = vectorcraft_picture::ToPng::to_png(&rgba).ok()?;
+        vectorcraft_picture::ToPng::to_png(&rgba).ok()
     }
-    Some(out)
 }
 
 /// `s` stored in `d` (objects showing the same thing share one blob).

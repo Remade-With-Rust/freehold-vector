@@ -987,7 +987,7 @@ impl<'a> Scene<'a> {
                     }
                 }
                 let rgb = image::DynamicImage::ImageRgba8(rgba).to_rgb8();
-                rgb.write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(&mut bytes, 90))
+                vectorcraft_picture::jpeg_bytes(rgb.width(), rgb.height(), image::ExtendedColorType::Rgb8, rgb.as_raw(), 90).map(|jpg| bytes = jpg)
             }
         };
         written.map_err(|e| format!("image '{key}' could not be written: {e}"))?;

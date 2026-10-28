@@ -173,3 +173,66 @@ fn other_formats_go_through_image() {
     assert_eq!(dimensions(&bmp).unwrap(), (6, 4));
     assert_eq!(load(&bmp).unwrap().to_rgb8(), px.to_rgb8());
 }
+
+/// JPEG decodes within a few levels of `image`'s own decoder (zune-jpeg), with the same variant.
+#[test]
+fn jpeg_decodes_like_image_within_a_few_levels() {
+    let rgb = DynamicImage::ImageRgba8(rgba(48, 32)).to_rgb8();
+    for (img, color) in [
+        (DynamicImage::ImageRgb8(rgb.clone()), ExtendedColorType::Rgb8),
+        (DynamicImage::ImageLuma8(DynamicImage::ImageRgb8(rgb).to_luma8()), ExtendedColorType::L8),
+    ] {
+        let jpg = jpeg_bytes(img.width(), img.height(), color, img.as_bytes(), 90).unwrap();
+        assert_eq!(format(&jpg), Some(ImageFormat::Jpeg));
+        assert_eq!(dimensions(&jpg).unwrap(), (48, 32));
+        let ours = load(&jpg).unwrap();
+        let theirs = image::load_from_memory(&jpg).unwrap();
+        assert_eq!(ours.color(), theirs.color());
+        assert_eq!(color_type(&jpg).unwrap(), theirs.color());
+        let worst = ours.as_bytes().iter().zip(theirs.as_bytes()).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
+        assert!(worst <= 3, "{worst}");
+        // encode() writes it as image did: grey stays grey.
+        assert_eq!(load(&encode(&img, ImageFormat::Jpeg).unwrap()).unwrap().color(), img.color());
+    }
+}
+
+/// A JPEG cut short opens (only its end-of-image marker is missing here); one whose entropy-coded
+/// data is damaged opens through `image` (zune-jpeg), exactly as before.
+#[test]
+fn damaged_jpegs_still_open() {
+    let rgb = DynamicImage::ImageRgba8(rgba(64, 64)).to_rgb8();
+    let jpg = jpeg_bytes(64, 64, ExtendedColorType::Rgb8, rgb.as_raw(), 90).unwrap();
+    let whole = load(&jpg).unwrap();
+    assert_eq!(load(&jpg[..jpg.len() - 2]).unwrap(), whole, "missing EOI");
+    let mut flipped = jpg.clone();
+    let at = flipped.len() / 2;
+    for b in &mut flipped[at..at + 32] {
+        *b = 0xFF ^ *b & 0x7F;
+    }
+    if let Ok(theirs) = image::load_from_memory(&flipped) {
+        let ours = load(&flipped).unwrap();
+        assert_eq!((ours.width(), ours.height()), (theirs.width(), theirs.height()));
+    }
+}
+
+/// CMYK inks come back as written (Adobe's inverted storage undone), and a CMYK JPEG decodes to
+/// RGB like image's.
+#[test]
+fn cmyk_jpeg_inks_round_trip() {
+    let flat = [10u8, 40, 100, 20];
+    let px: Vec<u8> = (0..16 * 16).flat_map(|_| flat).collect();
+    let mut jpg = Vec::new();
+    rusty_jpeg::encode::Encoder::new(&mut jpg, 100).encode(&px, 16, 16, rusty_jpeg::encode::ColorType::Cmyk).unwrap();
+    assert_eq!(jpeg_components(&jpg), Some(4));
+    let (w, h, inks) = jpeg_inks(&jpg, u64::MAX).unwrap();
+    assert_eq!((w, h), (16, 16));
+    assert!(inks.as_chunks::<4>().0.iter().all(|p| p.iter().zip(flat).all(|(a, b)| a.abs_diff(b) <= 2)));
+    assert_eq!(jpeg_inks(&jpg, 16 * 16 * 4 - 1), None, "over the limit");
+    let ours = load(&jpg).unwrap();
+    let theirs = image::load_from_memory(&jpg).unwrap();
+    assert_eq!(ours.color(), theirs.color());
+    assert!(ours.as_bytes().iter().zip(theirs.as_bytes()).all(|(a, b)| a.abs_diff(*b) <= 3));
+    let rgb = jpeg_bytes(2, 2, ExtendedColorType::Rgb8, &[0; 12], 90).unwrap();
+    assert_eq!(jpeg_components(&rgb), Some(3));
+    assert_eq!(jpeg_inks(&rgb, u64::MAX), None);
+}

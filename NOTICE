@@ -24,8 +24,8 @@ Rust dependencies (vello_cpu, kurbo, peniko, skrifa, harfrust, usvg, linesweeper
 fetched through crates.io under their own permissive licenses (mostly MIT and/or Apache-2.0; also
 BSD, ISC, Zlib, BSL-1.0 and Unicode-3.0).
 
-JPEG export uses the jpeg-encoder crate (MIT OR Apache-2.0, and the IJG License): this software is
-based in part on the work of the Independent JPEG Group.
+JPEGs are read and written with the rusty_jpeg crate (Remade With Rust; (MIT OR Apache-2.0) AND the
+IJG License): this software is based in part on the work of the Independent JPEG Group.
 
 WebAssembly plug-ins run in the wasmi interpreter (MIT OR Apache-2.0); its wasmparser dependency is
 under the Apache License 2.0 with the LLVM exception.

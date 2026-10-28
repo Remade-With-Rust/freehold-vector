@@ -3,7 +3,7 @@ name = "vectorcraft-picture"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "VectorCraft raster pictures: PNG, GIF and WebP read and written with the Remade With Rust codecs; other formats through image"
+description = "VectorCraft raster pictures: PNG, JPEG, GIF and WebP read and written with the Remade With Rust codecs; other formats through image"
 
 [lints]
 workspace = true
@@ -11,9 +11,10 @@ workspace = true
 [dependencies]
 image = { workspace = true }
 rusty_png = { workspace = true }
+rusty_jpeg = { workspace = true }
 rusty_gif = { workspace = true }
 rusty_webp = { workspace = true }
 
 [dev-dependencies]
-# image's own PNG, GIF and WebP codecs, as the reference the tests compare against.
+# image's own PNG, GIF and WebP codecs (JPEG is on anyway), as the reference the tests compare against.
 image = { workspace = true, features = ["png", "gif", "webp"] }

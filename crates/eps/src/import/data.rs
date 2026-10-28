@@ -161,7 +161,7 @@ fn dct(raw: &[u8]) -> Res<(Vec<u8>, usize, u8)> {
     {
         return Ok((inks.data.into_iter().map(|v| 255 - v).collect(), end, 4));
     }
-    let img = image::load_from_memory_with_format(jpeg, image::ImageFormat::Jpeg).map_err(|_| PsError::Ps("ioerror", "DCTDecode".into()))?;
+    let img = vectorcraft_picture::load_as(jpeg, image::ImageFormat::Jpeg).map_err(|_| PsError::Ps("ioerror", "DCTDecode".into()))?;
     if img.color().channel_count() == 1 { Ok((img.to_luma8().into_raw(), end, 1)) } else { Ok((img.to_rgb8().into_raw(), end, 3)) }
 }
 

@@ -17,8 +17,9 @@ synth = []
 crc32fast = { workspace = true }
 flate2 = { workspace = true }
 image = { workspace = true }
-# Embedded PNG sources (Remade With Rust; the crate stays free of workspace dependencies).
+# Embedded PNG and JPEG sources (Remade With Rust; the crate stays free of workspace dependencies).
 rusty_png = { workspace = true }
+rusty_jpeg = { workspace = true }
 rusty_zstd = { workspace = true }
 
 [dev-dependencies]

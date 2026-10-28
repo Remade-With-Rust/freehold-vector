@@ -9,6 +9,7 @@ description = "VectorCraft SVG import and export"
 workspace = true
 
 [dependencies]
+vectorcraft-picture = { workspace = true }
 # Which paths stored in documents may be opened.
 craft-docpath = { workspace = true }
 vectorcraft-geom = { workspace = true }
@@ -30,6 +31,8 @@ image = { workspace = true }
 svgtypes = "0.16"
 
 [dev-dependencies]
+# image's own PNG, GIF and WebP codecs, for tests that write or read fixtures with them.
+image = { workspace = true, features = ["png", "gif", "webp"] }
 # Reading embedded font subsets back.
 skrifa = { workspace = true }
 # A variable font built in code (no font file is committed).
@@ -39,4 +42,3 @@ resvg = { version = "0.45", default-features = false }
 usvg = { workspace = true, features = ["text"] }
 vectorcraft-testkit = { workspace = true }
 proptest = { workspace = true }
-image = { workspace = true }

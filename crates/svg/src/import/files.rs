@@ -51,9 +51,7 @@ fn marker() -> Option<Vec<u8>> {
         let cross = x.abs_diff(y) <= 1 || (x + y).abs_diff(last) <= 1;
         image::Rgba(if edge || cross { [200, 60, 60, 255] } else { [236, 236, 236, 255] })
     });
-    let mut png = Vec::new();
-    img.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
-    Some(png)
+    vectorcraft_picture::ToPng::to_png(&img).ok()
 }
 
 /// `s` with `%XX` escapes decoded (an href is a URL).
@@ -161,10 +159,8 @@ impl Files {
             F::Gif => ImageKind::GIF,
             F::WebP => ImageKind::WEBP,
             _ => {
-                let img = image::load_from_memory_with_format(&bytes, format).ok()?;
-                let mut png = Vec::new();
-                img.write_to(&mut std::io::Cursor::new(&mut png), F::Png).ok()?;
-                let png = Arc::new(png);
+                let img = vectorcraft_picture::load_as(&bytes, format).ok()?;
+                let png = Arc::new(vectorcraft_picture::ToPng::to_png(&img).ok()?);
                 self.links.insert(key(&png), Linked { link, missing: false });
                 return Some(Source::Raster(ImageKind::PNG, png));
             }

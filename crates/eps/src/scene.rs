@@ -858,7 +858,7 @@ impl<'a> Scene<'a> {
 
     /// Image `key` as RGBA pixels; `None` (with a warning) when it can't be written.
     fn decode_image(&mut self, key: &str) -> Option<image::RgbaImage> {
-        let Some(img) = self.doc.images.get(key).and_then(|blob| image::load_from_memory(&blob.bytes).ok()) else {
+        let Some(img) = self.doc.images.get(key).and_then(|blob| vectorcraft_picture::load(&blob.bytes).ok()) else {
             self.warn(&format!("image '{key}' could not be decoded and was left out"));
             return None;
         };

@@ -185,11 +185,8 @@ pub fn on_white(p: &[u8; 4]) -> [u8; 3] {
 
 /// Lossless WebP.
 pub(crate) fn webp(img: &Rendered) -> Result<Vec<u8>, String> {
-    let mut buf = Vec::new();
-    let enc = image::codecs::webp::WebPEncoder::new_lossless(&mut buf);
-    image::ImageEncoder::write_image(enc, &img.to_straight(), img.width, img.height, image::ExtendedColorType::Rgba8)
-        .map_err(|e| format!("WebP encoding failed: {e}"))?;
-    Ok(buf)
+    vectorcraft_picture::webp_bytes(img.width, img.height, image::ExtendedColorType::Rgba8, &img.to_straight())
+        .map_err(|e| format!("WebP encoding failed: {e}"))
 }
 
 /// Bounds of the art an export draws: visible objects off template layers (guides left out),

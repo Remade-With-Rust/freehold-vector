@@ -9,6 +9,7 @@ description = "VectorCraft Image Trace: raster to vector tracing (quantize, boun
 workspace = true
 
 [dependencies]
+vectorcraft-picture = { workspace = true }
 vectorcraft-geom = { workspace = true }
 kurbo = { workspace = true }
 image = { workspace = true }
@@ -16,4 +17,6 @@ serde = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]
+# image's own PNG, GIF and WebP codecs, for tests that write or read fixtures with them.
+image = { workspace = true, features = ["png", "gif", "webp"] }
 serde_json = { workspace = true }

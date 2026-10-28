@@ -15,6 +15,7 @@ default = ["bundled-fonts"]
 bundled-fonts = ["vectorcraft-text/bundled-fonts"]
 
 [dependencies]
+vectorcraft-picture = { workspace = true }
 # Which paths stored in documents may be opened.
 craft-docpath = { workspace = true }
 vectorcraft-geom = { workspace = true }
@@ -54,4 +55,4 @@ proptest = { workspace = true }
 vectorcraft-text = { workspace = true, features = ["test-fonts"] }
 wat = { workspace = true }
 # Zstandard streams for the Illustrator editing data fuzz tests.
-ruzstd = { workspace = true }
+rusty_zstd = { workspace = true }

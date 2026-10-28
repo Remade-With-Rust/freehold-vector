@@ -83,18 +83,13 @@ fn decode(bytes: &[u8]) -> Option<image::DynamicImage> {
 /// header first, and an image of more than that as RGBA gets a limit error before anything is
 /// decoded (#1717).
 pub(crate) fn decode_within_allowance(bytes: &[u8]) -> image::ImageResult<image::DynamicImage> {
-    let reader = || -> image::ImageResult<_> {
-        let mut r = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format()?;
-        let mut limits = image::Limits::default();
-        limits.max_alloc = Some(MAX_DECODE_ALLOC);
-        r.limits(limits);
-        Ok(r)
-    };
-    let (w, h) = reader()?.into_dimensions()?;
+    let (w, h) = vectorcraft_picture::dimensions(bytes)?;
     if u64::from(w) * u64::from(h) > MAX_DECODE_ALLOC / 4 {
         return Err(image::ImageError::Limits(image::error::LimitError::from_kind(image::error::LimitErrorKind::InsufficientMemory)));
     }
-    reader()?.decode()
+    let mut limits = image::Limits::default();
+    limits.max_alloc = Some(MAX_DECODE_ALLOC);
+    vectorcraft_picture::decode(bytes, &limits)
 }
 
 /// `img` shrunk, keeping its proportions, to fit a pixmap's sides (at most `u16::MAX` pixels).

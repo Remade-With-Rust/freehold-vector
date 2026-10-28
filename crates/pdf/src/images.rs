@@ -12,12 +12,11 @@
 //! settings convert CMYK colours ([`CmykPixels`]) and compressed again. CMYK JPEGs hold Adobe's
 //! inverted samples, which the PDF writer's Decode array undoes.
 
-use std::io::Cursor;
 use std::sync::Arc;
 
 use craft_pdf::write::backend as krilla;
 use image::imageops::FilterType;
-use image::{DynamicImage, ExtendedColorType, ImageDecoder, ImageFormat, ImageReader};
+use image::{DynamicImage, ExtendedColorType, ImageFormat};
 use krilla::image::{BitsPerComponent, CustomImage, Image, ImageColorspace};
 
 use vectorcraft_doc::ImageBlob;
@@ -227,19 +226,17 @@ fn resample(img: DynamicImage, r: &Rule, (w, h): (u32, u32)) -> DynamicImage {
 /// can't be decoded is kept as it is.
 pub(crate) fn recode(bytes: &[u8], size: (f64, f64), c: &CompressionSettings, interpolate: bool, convert: Option<&Pixels>) -> Recoded {
     let keep = Recoded { image: None, warning: None };
-    let Ok(reader) = ImageReader::new(Cursor::new(bytes)).with_guessed_format() else { return keep };
-    let jpeg = reader.format() == Some(ImageFormat::Jpeg);
-    let Ok(decoder) = reader.into_decoder() else { return keep };
-    let dims = decoder.dimensions();
+    let jpeg = vectorcraft_picture::format(bytes) == Some(ImageFormat::Jpeg);
+    let (Ok(dims), Ok(original)) = (vectorcraft_picture::dimensions(bytes), vectorcraft_picture::original_color_type(bytes)) else { return keep };
     use ExtendedColorType as T;
-    let grey = matches!(decoder.original_color_type(), T::L1 | T::La1 | T::L2 | T::La2 | T::L4 | T::La4 | T::L8 | T::La8 | T::L16 | T::La16);
+    let grey = matches!(original, T::L1 | T::La1 | T::L2 | T::La2 | T::L4 | T::La4 | T::L8 | T::La8 | T::L16 | T::La16);
     let (kind, pixels) = if grey {
         // Only the pixels tell monochrome images from greyscale ones: decoded unless both keep it.
         let (g, m) = (rule(c, Kind::Gray), rule(c, Kind::Mono));
         if kept(&g, dims, size, jpeg) && kept(&m, dims, size, jpeg) && g.instead == m.instead {
             return Recoded { image: None, warning: g.instead };
         }
-        let Ok(img) = DynamicImage::from_decoder(decoder) else { return keep };
+        let Ok(img) = vectorcraft_picture::load(bytes) else { return keep };
         (if bilevel(&img) { Kind::Mono } else { Kind::Gray }, Some(img))
     } else {
         (Kind::Color, None)
@@ -249,7 +246,7 @@ pub(crate) fn recode(bytes: &[u8], size: (f64, f64), c: &CompressionSettings, in
     if kept(&rule, dims, size, jpeg) && convert.is_none() {
         return Recoded { image: None, warning: rule.instead };
     }
-    let Some(img) = pixels.or_else(|| image::load_from_memory(bytes).ok()) else { return keep };
+    let Some(img) = pixels.or_else(|| vectorcraft_picture::load(bytes).ok()) else { return keep };
     let mut rgba = resample(img, &rule, sized(&rule, dims, size)).into_rgba8();
     if kind == Kind::Mono {
         // Resampling greys the edges: back to black and white.
@@ -293,7 +290,7 @@ pub(crate) fn recode_cmyk(
     let rule = rule(c, Kind::Color);
     let jpeg = jpeg_components(&blob.bytes).is_some();
     if jpeg && convert.is_none() && alpha.is_none() {
-        let dims = ImageReader::new(Cursor::new(blob.bytes.as_slice())).with_guessed_format().ok().and_then(|r| r.into_dimensions().ok());
+        let dims = vectorcraft_picture::dimensions(&blob.bytes).ok();
         if dims.is_some_and(|d| kept(&rule, d, size, true)) {
             return Recoded { image: None, warning: rule.instead };
         }
@@ -331,7 +328,7 @@ pub(crate) fn mask_alpha(blob: &ImageBlob, width: u32, height: u32, clip: bool) 
     if blob.is_cmyk() {
         return None;
     }
-    let img = image::load_from_memory(&blob.bytes).ok()?.into_rgba8();
+    let img = vectorcraft_picture::load(&blob.bytes).ok()?.into_rgba8();
     if img.dimensions() != (width, height) || !neutral(img.as_raw()) {
         return None;
     }

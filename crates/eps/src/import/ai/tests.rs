@@ -1086,7 +1086,7 @@ fn hostile_data_ends_without_panics() {
 }
 
 fn zstd(data: &[u8]) -> Vec<u8> {
-    ruzstd::encoding::compress_to_vec(data, ruzstd::encoding::CompressionLevel::Fastest)
+    rusty_zstd::compress_with(data, rusty_zstd::CompressOptions { level: 1, checksum: false }).unwrap()
 }
 
 /// An EPS whose page draws a line, and the editing data `packed` after it (`marker`: its codec).

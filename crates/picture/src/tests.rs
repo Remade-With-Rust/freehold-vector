@@ -1,0 +1,175 @@
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+use super::*;
+use image::RgbaImage;
+
+fn rgba(w: u32, h: u32) -> RgbaImage {
+    RgbaImage::from_fn(w, h, |x, y| Rgba([(x * 13) as u8, (y * 29) as u8, (x * y) as u8, (255 - x) as u8]))
+}
+
+fn every_png_colour_type() -> Vec<DynamicImage> {
+    let base = DynamicImage::ImageRgba8(rgba(37, 21));
+    vec![
+        DynamicImage::ImageLuma8(base.to_luma8()),
+        DynamicImage::ImageLumaA8(base.to_luma_alpha8()),
+        DynamicImage::ImageRgb8(base.to_rgb8()),
+        base.clone(),
+        DynamicImage::ImageLuma16(base.to_luma16()),
+        DynamicImage::ImageLumaA16(base.to_luma_alpha16()),
+        DynamicImage::ImageRgb16(base.to_rgb16()),
+        DynamicImage::ImageRgba16(base.to_rgba16()),
+    ]
+}
+
+#[test]
+fn png_round_trips_every_colour_type() {
+    for img in every_png_colour_type() {
+        let png = img.to_png().unwrap();
+        assert_eq!(dimensions(&png).unwrap(), (37, 21));
+        assert_eq!(color_type(&png).unwrap(), img.color());
+        assert_eq!(load(&png).unwrap(), img, "{:?}", img.color());
+        assert_eq!(encode(&img, ImageFormat::Png).unwrap(), png);
+    }
+    // An ImageBuffer writes what the DynamicImage holding it writes.
+    let px = rgba(5, 3);
+    assert_eq!(px.to_png().unwrap(), DynamicImage::ImageRgba8(px.clone()).to_png().unwrap());
+    let grey = DynamicImage::ImageRgba8(px).to_luma16();
+    assert_eq!(grey.to_png().unwrap(), DynamicImage::ImageLuma16(grey.clone()).to_png().unwrap());
+}
+
+/// The PNG decoder gives what `image`'s own decoder (png 0.18) gave, and `image` reads ours back
+/// unchanged.
+#[test]
+fn png_decodes_like_image() {
+    for img in every_png_colour_type() {
+        let mut theirs = Vec::new();
+        img.write_to(&mut std::io::Cursor::new(&mut theirs), ImageFormat::Png).unwrap();
+        assert_eq!(load(&theirs).unwrap(), image::load_from_memory(&theirs).unwrap());
+        assert_eq!(dimensions(&theirs).unwrap(), image_reader(&theirs).unwrap().into_dimensions().unwrap());
+        assert_eq!(image::load_from_memory(&img.to_png().unwrap()).unwrap(), img);
+    }
+}
+
+#[test]
+fn png_limits_are_honoured() {
+    let png = rgba(40, 30).to_png().unwrap();
+    let mut limits = Limits::default();
+    limits.max_image_width = Some(39);
+    assert!(matches!(decode(&png, &limits), Err(ImageError::Limits(_))));
+    let mut limits = Limits::default();
+    limits.max_alloc = Some(40 * 30 * 4 - 1);
+    assert!(matches!(decode(&png, &limits), Err(ImageError::Limits(_))));
+    assert!(decode(&png, &Limits::default()).is_ok());
+}
+
+#[test]
+fn a_png_damaged_before_its_pixels_has_no_size() {
+    // A 2×1 palette PNG; then its PLTE chunk is damaged (CRC mismatch). `image` read every chunk
+    // before the pixel data to report a size, so such a file had none; it still has none.
+    let mut png = Vec::new();
+    {
+        let mut enc = rusty_png::Encoder::new(&mut png, 2, 1);
+        enc.set_color(rusty_png::ColorType::Indexed);
+        enc.set_depth(rusty_png::BitDepth::Eight);
+        enc.set_palette(vec![255, 0, 0, 0, 0, 255]);
+        enc.write_header().unwrap().write_image_data(&[0, 1]).unwrap();
+    }
+    assert_eq!(dimensions(&png).unwrap(), (2, 1));
+    assert_eq!(color_type(&png).unwrap(), ColorType::Rgb8);
+    assert_eq!(load(&png).unwrap().to_rgba8().get_pixel(1, 0).0, [0, 0, 255, 255]);
+    let plte = png.windows(4).position(|w| w == b"PLTE").unwrap();
+    png[plte + 4] ^= 0x40;
+    assert!(dimensions(&png).is_err());
+    assert!(load(&png).is_err());
+}
+
+#[test]
+fn wrong_sizes_and_float_pictures_are_errors_not_panics() {
+    assert!(png_bytes(4, 4, ExtendedColorType::Rgba8, &[0; 15]).is_err());
+    assert!(DynamicImage::ImageRgb32F(image::Rgb32FImage::new(2, 2)).to_png().is_err());
+    assert!(gif_bytes(2, 2, ExtendedColorType::Rgba8, &[0; 15]).is_err());
+    assert!(webp_bytes(2, 2, ExtendedColorType::Rgb8, &[0; 11]).is_err());
+    assert!(load(b"\x89PNG\r\n\x1a\n garbage").is_err());
+    assert!(load(b"GIF89a garbage").is_err());
+    assert!(load(b"RIFF\0\0\0\0WEBPVP8 garbage").is_err());
+    assert!(load(b"not a picture").is_err());
+    assert!(dimensions(b"not a picture").is_err());
+    assert!(color_type(b"GIF89a").is_err());
+}
+
+/// A 4×3 GIF: frame 1 is 2×2 at (1, 1), palette red/green with index 1 transparent; frame 2
+/// covers the canvas in blue.
+fn two_frame_gif() -> Vec<u8> {
+    let mut gif = Vec::new();
+    {
+        let mut enc = rusty_gif::Encoder::new(&mut gif, 4, 3, &[]).unwrap();
+        let frame = rusty_gif::Frame {
+            left: 1,
+            top: 1,
+            width: 2,
+            height: 2,
+            buffer: std::borrow::Cow::Borrowed(&[0, 1, 1, 0]),
+            palette: Some(vec![255, 0, 0, 0, 255, 0]),
+            transparent: Some(1),
+            ..rusty_gif::Frame::default()
+        };
+        enc.write_frame(&frame).unwrap();
+        let frame = rusty_gif::Frame {
+            width: 4,
+            height: 3,
+            buffer: std::borrow::Cow::Owned(vec![0u8; 12]),
+            palette: Some(vec![0, 0, 255]),
+            ..rusty_gif::Frame::default()
+        };
+        enc.write_frame(&frame).unwrap();
+    }
+    gif
+}
+
+/// A GIF is its first frame placed on the canvas, as `image` decoded it: transparent black
+/// around it, and transparent pixels keeping their palette colour with alpha 0.
+#[test]
+fn gif_first_frame_lands_on_its_canvas() {
+    let gif = two_frame_gif();
+    assert_eq!(dimensions(&gif).unwrap(), (4, 3));
+    assert_eq!(color_type(&gif).unwrap(), ColorType::Rgba8);
+    let img = load(&gif).unwrap();
+    assert_eq!(img, image::load_from_memory(&gif).unwrap(), "as image decoded it");
+    let img = img.into_rgba8();
+    assert_eq!(img.dimensions(), (4, 3));
+    assert_eq!(img.get_pixel(0, 0).0, [0, 0, 0, 0]);
+    assert_eq!(img.get_pixel(1, 1).0, [255, 0, 0, 255]);
+    assert_eq!(img.get_pixel(2, 1).0, [0, 255, 0, 0]);
+    assert_eq!(img.get_pixel(2, 2).0, [255, 0, 0, 255]);
+}
+
+#[test]
+fn gif_and_webp_round_trip() {
+    let px = rgba(9, 5);
+    let opaque = DynamicImage::ImageRgba8(px.clone()).to_rgb8();
+    // Few colours: the GIF palette holds them exactly.
+    let few = RgbaImage::from_fn(9, 5, |x, _| if x % 2 == 0 { Rgba([255, 0, 0, 255]) } else { Rgba([0, 0, 255, 255]) });
+    let gif = encode(&DynamicImage::ImageRgba8(few.clone()), ImageFormat::Gif).unwrap();
+    assert_eq!(load(&gif).unwrap().into_rgba8(), few);
+    let webp = encode(&DynamicImage::ImageRgba8(px.clone()), ImageFormat::WebP).unwrap();
+    assert_eq!(dimensions(&webp).unwrap(), (9, 5));
+    assert_eq!(color_type(&webp).unwrap(), ColorType::Rgba8);
+    assert_eq!(load(&webp).unwrap(), DynamicImage::ImageRgba8(px.clone()));
+    assert_eq!(load(&webp).unwrap(), image::load_from_memory(&webp).unwrap(), "as image decodes it");
+    let webp = encode(&DynamicImage::ImageRgb8(opaque.clone()), ImageFormat::WebP).unwrap();
+    assert_eq!(color_type(&webp).unwrap(), ColorType::Rgb8);
+    assert_eq!(load(&webp).unwrap(), DynamicImage::ImageRgb8(opaque));
+    // 16-bit pictures are written as WebP at 8 bits, as image converted them.
+    let deep = DynamicImage::ImageRgba16(DynamicImage::ImageRgba8(px.clone()).to_rgba16());
+    assert_eq!(load(&encode(&deep, ImageFormat::WebP).unwrap()).unwrap(), DynamicImage::ImageRgba8(px));
+}
+
+/// Formats without a house codec still go through `image`.
+#[test]
+fn other_formats_go_through_image() {
+    let px = DynamicImage::ImageRgb8(DynamicImage::ImageRgba8(rgba(6, 4)).to_rgb8());
+    let bmp = encode(&px, ImageFormat::Bmp).unwrap();
+    assert_eq!(format(&bmp), Some(ImageFormat::Bmp));
+    assert_eq!(dimensions(&bmp).unwrap(), (6, 4));
+    assert_eq!(load(&bmp).unwrap().to_rgb8(), px.to_rgb8());
+}

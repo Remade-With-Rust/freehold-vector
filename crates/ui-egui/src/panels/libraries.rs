@@ -596,9 +596,8 @@ fn thumbnail(ctx: &egui::Context, library: &str, g: &LibraryGraphic) -> Option<e
     if let Some(t) = CACHE.with(|c| c.borrow().get(&key).cloned()) {
         return t;
     }
-    let tex = vectorcraft_format::base64_decode(&g.thumbnail)
-        .and_then(|png| image::load_from_memory_with_format(&png, image::ImageFormat::Png).ok())
-        .map(|img| {
+    let tex =
+        vectorcraft_format::base64_decode(&g.thumbnail).and_then(|png| vectorcraft_picture::load_as(&png, image::ImageFormat::Png).ok()).map(|img| {
             let rgba = img.to_rgba8();
             let image = egui::ColorImage::from_rgba_unmultiplied([rgba.width() as usize, rgba.height() as usize], rgba.as_raw());
             ctx.load_texture(format!("library-{library}-{}", g.id), image, egui::TextureOptions::LINEAR)

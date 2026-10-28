@@ -4,7 +4,6 @@
 //! needs them.
 
 use std::collections::HashMap;
-use std::io::Cursor;
 
 use kurbo::PathEl;
 use vectorcraft_color::Paint;
@@ -973,11 +972,11 @@ impl<'a> Scene<'a> {
     /// Image `key` as a file in the chosen format, and its size in pixels.
     fn encode_image(&self, key: &str) -> Result<(DxfImage, (u32, u32)), String> {
         let blob = self.doc.images.get(key).filter(|b| !b.bytes.is_empty()).ok_or_else(|| format!("image '{key}' has no pixels and was left out"))?;
-        let img = image::load_from_memory(&blob.bytes).map_err(|_| format!("image '{key}' could not be decoded and was left out"))?;
+        let img = vectorcraft_picture::load(&blob.bytes).map_err(|_| format!("image '{key}' could not be decoded and was left out"))?;
         let size = (img.width(), img.height());
         let mut bytes = vec![];
         let written = match self.o.raster {
-            RasterFormat::Png => img.to_rgba8().write_to(&mut Cursor::new(&mut bytes), image::ImageFormat::Png),
+            RasterFormat::Png => vectorcraft_picture::ToPng::to_png(&img.to_rgba8()).map(|png| bytes = png),
             RasterFormat::Jpeg => {
                 // No alpha in JPEG: transparent pixels over white.
                 let mut rgba = img.to_rgba8();

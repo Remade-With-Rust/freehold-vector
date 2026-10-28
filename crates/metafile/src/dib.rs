@@ -2,8 +2,6 @@
 //! (opaque, composited over white) or 32-bit premultiplied BGRA (AlphaBlend's source); read from 1,
 //! 4, 8, 16, 24 and 32-bit uncompressed and bit-field bitmaps and from embedded JPEG and PNG.
 
-use std::io::Cursor;
-
 use crate::bytes::Reader;
 
 /// Most pixels along a side of an image the writers store (larger ones are scaled down).
@@ -53,9 +51,7 @@ impl Rgba {
     /// As PNG bytes.
     pub fn to_png(&self) -> Result<Vec<u8>, String> {
         let img = image::RgbaImage::from_raw(self.width, self.height, self.pixels.clone()).ok_or("the image's pixels don't match its size")?;
-        let mut png = vec![];
-        img.write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png).map_err(|e| e.to_string())?;
-        Ok(png)
+        vectorcraft_picture::ToPng::to_png(&img).map_err(|e| e.to_string())
     }
 }
 
@@ -162,11 +158,11 @@ pub(crate) fn decode(bmi: &[u8], bits: &[u8], alpha: Alpha) -> Result<Rgba, Stri
     };
     if compression == BI_JPEG || compression == BI_PNG {
         // The size comes from the image header, so an over-limit bitmap is refused before any pixels are decoded.
-        let (w, h) = image::ImageReader::new(Cursor::new(bits)).with_guessed_format().map_err(|_| bad())?.into_dimensions().map_err(|_| bad())?;
+        let (w, h) = vectorcraft_picture::dimensions(bits).map_err(|_| bad())?;
         if w > MAX_READ_SIDE || h > MAX_READ_SIDE || u64::from(w) * u64::from(h) > MAX_READ_PIXELS {
             return Err("a bitmap is too large to read".into());
         }
-        let img = image::load_from_memory(bits).map_err(|_| bad())?.to_rgba8();
+        let img = vectorcraft_picture::load(bits).map_err(|_| bad())?.to_rgba8();
         return Ok(Rgba { width: w, height: h, pixels: img.into_raw() });
     }
     if compression != BI_RGB && compression != BI_BITFIELDS {
@@ -281,6 +277,7 @@ pub(crate) fn split(packed: &[u8]) -> Option<(&[u8], &[u8])> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Cursor;
 
     fn sample() -> Rgba {
         // 3 × 2: red, green, blue / half-transparent black, transparent, white.

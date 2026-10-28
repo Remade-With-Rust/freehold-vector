@@ -1178,11 +1178,10 @@ impl Interp<'_> {
             return self.add_image(blob, img.w, img.h, xf, mask);
         }
         let Some(rgba) = image::RgbaImage::from_raw(img.w, img.h, img.rgba) else { return Ok(()) };
-        let mut png = vec![];
-        if rgba.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).is_err() {
+        let Ok(png) = vectorcraft_picture::ToPng::to_png(&rgba) else {
             self.out.warn("an image that couldn't be read was left out");
             return Ok(());
-        }
+        };
         self.add_image(ImageBlob::new("image/png", png), img.w, img.h, xf, None)
     }
 
@@ -1203,8 +1202,7 @@ impl Interp<'_> {
         if alpha.iter().all(|v| *v == 255) {
             return None;
         }
-        let mut png = Vec::new();
-        image::GrayImage::from_raw(w, h, alpha.to_vec())?.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
+        let png = vectorcraft_picture::ToPng::to_png(&image::GrayImage::from_raw(w, h, alpha.to_vec())?).ok()?;
         let blob = ImageBlob::new("image/png", png);
         let key = blob.content_key();
         self.out.doc.images.entry(key.clone()).or_insert(blob);

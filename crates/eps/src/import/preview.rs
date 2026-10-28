@@ -41,8 +41,7 @@ fn image_doc(img: image::RgbaImage, frame: Rect) -> Option<Document> {
     if w == 0 || h == 0 {
         return None;
     }
-    let mut png = vec![];
-    img.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
+    let png = vectorcraft_picture::ToPng::to_png(&img).ok()?;
     let mut doc = Document::new(frame.width(), frame.height());
     let blob = ImageBlob::new("image/png", png);
     let key = blob.content_key();

@@ -65,13 +65,12 @@ fn text_of(flavours: &[Flavour]) -> Option<String> {
 const MAX_SIDE: u32 = 32_768;
 
 fn decode_png(png: &[u8]) -> Option<image::RgbaImage> {
-    Some(image::load_from_memory_with_format(png, image::ImageFormat::Png).ok()?.to_rgba8())
+    Some(vectorcraft_picture::load_as(png, image::ImageFormat::Png).ok()?.to_rgba8())
 }
 
 /// `img` as a PNG flavour.
 fn png_flavour(img: &image::RgbaImage) -> Option<Flavour> {
-    let mut data = vec![];
-    img.write_to(&mut Cursor::new(&mut data), image::ImageFormat::Png).ok()?;
+    let data = vectorcraft_picture::ToPng::to_png(img).ok()?;
     Some(Flavour { mime: PNG, data })
 }
 

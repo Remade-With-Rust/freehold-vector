@@ -2350,7 +2350,7 @@ fn editing_text() -> String {
 }
 
 fn zstd(text: &str) -> Vec<u8> {
-    ruzstd::encoding::compress_to_vec(text.as_bytes(), ruzstd::encoding::CompressionLevel::Fastest)
+    rusty_zstd::compress_with(text.as_bytes(), rusty_zstd::CompressOptions { level: 1, checksum: false }).unwrap()
 }
 
 /// An EPS drawing a square whose private data holds `editing`.

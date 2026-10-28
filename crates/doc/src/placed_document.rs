@@ -289,7 +289,7 @@ pub fn full_bytes(p: &PlacedDocument, blob: &ImageBlob) -> Option<Arc<Vec<u8>>> 
 
 /// The size in pixels of image bytes `bytes` (a preview), read from its header.
 pub fn image_size(bytes: &[u8]) -> Option<(u32, u32)> {
-    image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok()?.into_dimensions().ok()
+    vectorcraft_picture::dimensions(bytes).ok()
 }
 
 // ---------- reading files ----------

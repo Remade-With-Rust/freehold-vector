@@ -3643,6 +3643,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rusty_gif"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "393cffe2139880b3c292734369304553fcb7ebcf0621d3af43f99278fd549a29"
+dependencies = [
+ "weezl",
+]
+
+[[package]]
 name = "rusty_json_turbo"
 version = "0.3.2"
 source = "git+https://github.com/Remade-With-Rust/rusty_json_turbo?rev=fedea2aa8025f4d7fd4eb02ea6041fbbee4d4d34#fedea2aa8025f4d7fd4eb02ea6041fbbee4d4d34"
@@ -3661,6 +3670,36 @@ version = "0.3.2"
 source = "git+https://github.com/Remade-With-Rust/rusty_json_turbo?rev=fedea2aa8025f4d7fd4eb02ea6041fbbee4d4d34#fedea2aa8025f4d7fd4eb02ea6041fbbee4d4d34"
 
 [[package]]
+name = "rusty_png"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9a05ed49d4601aea04f4e5ecbd0d04eb0e73f7c31ada849e7bf9e7b37eb23c05"
+dependencies = [
+ "bitflags 1.3.2",
+ "crc32fast",
+ "fdeflate",
+ "flate2",
+ "miniz_oxide 0.8.9",
+ "simd-adler32",
+]
+
+[[package]]
+name = "rusty_webp"
+version = "0.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e798637336691aebf746f98a1adde4067490fd85bf29271666050bfb44c33211"
+dependencies = [
+ "byteorder-lite",
+ "quick-error 2.0.1",
+]
+
+[[package]]
+name = "rusty_zstd"
+version = "0.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "145055be9e2940b6b6ad3e5d5bcb09083db51f0112837a89658fd44ca2bf0c40"
+
+[[package]]
 name = "rustybuzz"
 version = "0.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3676,15 +3715,6 @@ dependencies = [
  "unicode-ccc",
  "unicode-properties",
  "unicode-script",
-]
-
-[[package]]
-name = "ruzstd"
-version = "0.9.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "69e4ce4a039f42bf25920b95667e4d789e98749ab11bbb8d2c2936f788421bb5"
-dependencies = [
- "twox-hash",
 ]
 
 [[package]]
@@ -4369,12 +4399,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "twox-hash"
-version = "2.1.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "86a801b3cea342a06d468c8710662aa29e5e05e4f5c0d62f00bbb7f2ad7941c2"
-
-[[package]]
 name = "type-map"
 version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4579,6 +4603,7 @@ dependencies = [
  "serde_json",
  "socket2",
  "vectorcraft-engine",
+ "vectorcraft-picture",
  "vectorcraft-text",
  "vectorcraft-ui-egui",
  "wayland-backend",
@@ -4600,7 +4625,8 @@ dependencies = [
  "flate2",
  "image",
  "proptest",
- "ruzstd",
+ "rusty_png",
+ "rusty_zstd",
 ]
 
 [[package]]
@@ -4628,6 +4654,7 @@ dependencies = [
  "vectorcraft-effects",
  "vectorcraft-geom",
  "vectorcraft-pathops",
+ "vectorcraft-picture",
  "vectorcraft-text",
 ]
 
@@ -4681,6 +4708,7 @@ dependencies = [
  "tiff",
  "vectorcraft-color",
  "vectorcraft-geom",
+ "vectorcraft-picture",
  "zune-jpeg",
 ]
 
@@ -4695,6 +4723,7 @@ dependencies = [
  "vectorcraft-doc",
  "vectorcraft-geom",
  "vectorcraft-pathops",
+ "vectorcraft-picture",
  "vectorcraft-plugins",
  "vectorcraft-text",
  "vectorcraft-three-d",
@@ -4712,7 +4741,7 @@ dependencies = [
  "log",
  "proptest",
  "roxmltree 0.21.1",
- "ruzstd",
+ "rusty_zstd",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -4727,6 +4756,7 @@ dependencies = [
  "vectorcraft-metafile",
  "vectorcraft-pathops",
  "vectorcraft-pdf",
+ "vectorcraft-picture",
  "vectorcraft-plugins",
  "vectorcraft-render",
  "vectorcraft-scriptcheck",
@@ -4747,7 +4777,7 @@ dependencies = [
  "hayro-ccitt",
  "image",
  "kurbo 0.13.1",
- "ruzstd",
+ "rusty_zstd",
  "serde_json",
  "vectorcraft-brush",
  "vectorcraft-color",
@@ -4756,6 +4786,7 @@ dependencies = [
  "vectorcraft-geom",
  "vectorcraft-metafile",
  "vectorcraft-pdf",
+ "vectorcraft-picture",
  "vectorcraft-render",
  "vectorcraft-testkit",
  "vectorcraft-text",
@@ -4801,6 +4832,7 @@ dependencies = [
  "vectorcraft-engine",
  "vectorcraft-format",
  "vectorcraft-geom",
+ "vectorcraft-picture",
  "vectorcraft-render",
  "vectorcraft-svg",
  "vectorcraft-testkit",
@@ -4818,6 +4850,7 @@ dependencies = [
  "vectorcraft-doc",
  "vectorcraft-effects",
  "vectorcraft-geom",
+ "vectorcraft-picture",
  "vectorcraft-text",
 ]
 
@@ -4858,9 +4891,20 @@ dependencies = [
  "vectorcraft-doc",
  "vectorcraft-effects",
  "vectorcraft-geom",
+ "vectorcraft-picture",
  "vectorcraft-testkit",
  "vectorcraft-text",
  "weezl",
+]
+
+[[package]]
+name = "vectorcraft-picture"
+version = "0.14.0"
+dependencies = [
+ "image",
+ "rusty_gif",
+ "rusty_png",
+ "rusty_webp",
 ]
 
 [[package]]
@@ -4882,12 +4926,12 @@ name = "vectorcraft-render"
 version = "0.14.0"
 dependencies = [
  "flate2",
- "gif",
  "image",
  "jpeg-encoder",
  "log",
  "proptest",
  "psd",
+ "rusty_gif",
  "serde_json",
  "tiff",
  "vectorcraft-brush",
@@ -4895,6 +4939,7 @@ dependencies = [
  "vectorcraft-doc",
  "vectorcraft-effects",
  "vectorcraft-geom",
+ "vectorcraft-picture",
  "vectorcraft-plugins",
  "vectorcraft-testkit",
  "vectorcraft-text",
@@ -4932,6 +4977,7 @@ dependencies = [
  "vectorcraft-doc",
  "vectorcraft-effects",
  "vectorcraft-geom",
+ "vectorcraft-picture",
  "vectorcraft-testkit",
  "vectorcraft-text",
 ]
@@ -5008,6 +5054,7 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "vectorcraft-geom",
+ "vectorcraft-picture",
 ]
 
 [[package]]
@@ -5033,6 +5080,7 @@ dependencies = [
  "vectorcraft-format",
  "vectorcraft-geom",
  "vectorcraft-pdf",
+ "vectorcraft-picture",
  "vectorcraft-plugins",
  "vectorcraft-render",
  "vectorcraft-svg",

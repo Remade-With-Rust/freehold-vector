@@ -9,6 +9,7 @@ description = "VectorCraft renderer: document to pixels (vello_cpu backend)"
 workspace = true
 
 [dependencies]
+vectorcraft-picture = { workspace = true }
 vectorcraft-geom = { workspace = true }
 vectorcraft-color = { workspace = true }
 vectorcraft-doc = { workspace = true }
@@ -21,7 +22,7 @@ vello_common = { version = "0.2", default-features = false }
 image = { workspace = true }
 flate2 = { workspace = true }
 jpeg-encoder = { workspace = true }
-gif = { workspace = true }
+rusty_gif = { workspace = true }
 # TIFF LZW compression (MIT OR Apache-2.0; already used by the image crate's TIFF reader).
 weezl = "0.1"
 log = { workspace = true }
@@ -37,7 +38,7 @@ vectorcraft-text = { workspace = true, features = ["test-fonts"] }
 vectorcraft-plugins = { workspace = true }
 wat = { workspace = true }
 # Decoders the export tests read their files back with.
-image = { workspace = true, features = ["tga"] }
+image = { workspace = true, features = ["tga", "png", "gif", "webp"] }
 tiff = "0.11"
 # Reads the PSD exports back (MIT OR Apache-2.0).
 psd = "0.3"

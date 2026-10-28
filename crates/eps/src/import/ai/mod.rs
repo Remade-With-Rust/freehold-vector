@@ -139,20 +139,18 @@ impl Codec {
             Codec::Zstd => {
                 // The data may be several frames one after the other, padded with zeros.
                 let end = data.iter().rposition(|b| *b != 0).map_or(0, |i| i + 1);
-                let mut src = data.get(..end).unwrap_or_default();
-                let mut frames = 0usize;
-                while !src.is_empty() {
-                    frames += 1;
-                    if frames > MAX_FRAMES {
-                        return Err(damaged("its Zstandard compression"));
+                let src = data.get(..end).unwrap_or_default();
+                if !src.is_empty() {
+                    let damaged = || damaged("its Zstandard compression");
+                    if rusty_zstd::inspect_frames(src).map_err(|_| damaged())?.len() > MAX_FRAMES {
+                        return Err(damaged());
                     }
-                    let left = (max + 1).saturating_sub(out.len() as u64);
-                    if left == 0 {
-                        break;
-                    }
-                    let d = ruzstd::decoding::StreamingDecoder::new_with_max_window_size(&mut src, MAX_ZSTD_WINDOW)
-                        .map_err(|_| damaged("its Zstandard compression"))?;
-                    d.take(left).read_to_end(&mut out).map_err(|_| damaged("its Zstandard compression"))?;
+                    // Checksums are not verified, as before (the data was read without them).
+                    let opts = rusty_zstd::DecompressOptions { window_max: MAX_ZSTD_WINDOW, force_ignore_checksum: true };
+                    out = rusty_zstd::decompress_with_limit(src, opts, usize::try_from(max).unwrap_or(usize::MAX)).map_err(|e| match e {
+                        rusty_zstd::Error::ContentSizeTooLarge => too_large(),
+                        _ => damaged(),
+                    })?;
                 }
             }
         }

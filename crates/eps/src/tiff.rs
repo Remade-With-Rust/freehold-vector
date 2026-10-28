@@ -47,9 +47,7 @@ pub(crate) fn encode(img: &Raster, bw: bool, alpha: bool) -> Result<Vec<u8>, Str
 /// `img` as a PNG.
 pub(crate) fn png(img: &Raster) -> Result<Vec<u8>, String> {
     let rgba = image::RgbaImage::from_raw(img.width, img.height, img.rgba.clone()).ok_or("the thumbnail image is malformed")?;
-    let mut out = vec![];
-    rgba.write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png).map_err(|e| e.to_string())?;
-    Ok(out)
+    vectorcraft_picture::ToPng::to_png(&rgba).map_err(|e| e.to_string())
 }
 
 /// Most pixels a palette preview may have.

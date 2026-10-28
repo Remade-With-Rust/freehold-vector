@@ -311,21 +311,30 @@ fn inflate(data: &[u8], size: usize) -> Result<Vec<u8>, Error> {
 }
 
 fn unzstd(data: &[u8], size: usize) -> Result<Vec<u8>, Error> {
-    let mut src = data;
+    if data.is_empty() {
+        return Ok(Vec::new());
+    }
+    // Entries may hold several concatenated frames, each holding data. Checksums are not
+    // verified, as before.
+    let corrupt = Error::Malformed("corrupt compressed entry");
+    let frames = rusty_zstd::inspect_frames(data).map_err(|_| corrupt)?;
+    let opts = rusty_zstd::DecompressOptions { window_max: MAX_ZSTD_WINDOW, force_ignore_checksum: true };
     let mut out = Vec::new();
-    // Entries may hold several concatenated frames.
-    while !src.is_empty() {
+    let mut at = 0usize;
+    for frame in frames {
+        let end = at.checked_add(frame.compressed_size).ok_or(corrupt)?;
         let left = size.checked_sub(out.len()).ok_or(Error::Malformed("archive entry size mismatch"))?;
-        let decoder = ruzstd::decoding::StreamingDecoder::new_with_max_window_size(&mut src, MAX_ZSTD_WINDOW)
-            .map_err(|_| Error::Malformed("corrupt compressed entry"))?;
-        let frame = read_bounded(decoder, left)?;
-        if frame.is_empty() {
-            return Err(Error::Malformed("corrupt compressed entry"));
+        let bytes = data.get(at..end).ok_or(corrupt)?;
+        at = end;
+        let decoded = match rusty_zstd::decompress_with_limit(bytes, opts, left) {
+            Ok(d) => d,
+            Err(rusty_zstd::Error::ContentSizeTooLarge) => return Err(Error::Malformed("archive entry size mismatch")),
+            Err(_) => return Err(corrupt),
+        };
+        if decoded.is_empty() {
+            return Err(corrupt);
         }
-        out.extend_from_slice(&frame);
-        if out.len() > size {
-            return Err(Error::Malformed("archive entry size mismatch"));
-        }
+        out.extend_from_slice(&decoded);
     }
     Ok(out)
 }

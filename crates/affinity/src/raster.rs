@@ -201,18 +201,27 @@ fn source_pixels(bytes: &[u8], width: u32, height: u32) -> Result<Vec<u8>, Error
     if u64::from(width) * u64::from(height) > MAX_PIXELS {
         return Err(Error::Limit("embedded image pixels"));
     }
-    let mut reader = ImageReader::new(Cursor::new(bytes)).with_guessed_format().map_err(|_| Error::Malformed("embedded image format"))?;
-    if !matches!(reader.format(), Some(ImageFormat::Jpeg | ImageFormat::Png)) {
+    let format = image::guess_format(bytes).ok();
+    if !matches!(format, Some(ImageFormat::Jpeg | ImageFormat::Png)) {
         return Err(Error::Unsupported("embedded source pixel format"));
     }
-    let dimensions = ImageReader::new(Cursor::new(bytes))
-        .with_guessed_format()
-        .map_err(|_| Error::Malformed("embedded image format"))?
-        .into_dimensions()
-        .map_err(|_| Error::Malformed("embedded image dimensions"))?;
+    let png = format == Some(ImageFormat::Png);
+    let dimensions = if png {
+        png_reader(bytes, u64::MAX).map(|r| (r.info().width, r.info().height))
+    } else {
+        ImageReader::new(Cursor::new(bytes))
+            .with_guessed_format()
+            .map_err(|_| Error::Malformed("embedded image format"))?
+            .into_dimensions()
+            .map_err(|_| Error::Malformed("embedded image dimensions"))
+    }?;
     if dimensions != (width, height) || width == 0 || height == 0 {
         return Err(Error::Malformed("embedded source and bitmap dimensions differ"));
     }
+    if png {
+        return png_rgba(bytes, MAX_PIXELS * 8);
+    }
+    let mut reader = ImageReader::with_format(Cursor::new(bytes), ImageFormat::Jpeg);
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(width);
     limits.max_image_height = Some(height);
@@ -223,6 +232,56 @@ fn source_pixels(bytes: &[u8], width: u32, height: u32) -> Result<Vec<u8>, Error
         _ => Error::Malformed("embedded image decoding"),
     })?;
     Ok(decoded.into_rgba8().into_raw())
+}
+
+/// A PNG reader (rusty_png, Remade With Rust) past the chunks before the pixel data, decoding
+/// within `max_bytes`: samples below 8 bits expanded to 8, palette to RGB(A), transparency to
+/// alpha, 16-bit samples kept, as the `image` crate read PNGs.
+fn png_reader(bytes: &[u8], max_bytes: u64) -> Result<rusty_png::Reader<std::io::Cursor<&[u8]>>, Error> {
+    let limits = rusty_png::Limits { bytes: usize::try_from(max_bytes).unwrap_or(usize::MAX) };
+    let mut dec = rusty_png::Decoder::new_with_limits(std::io::Cursor::new(bytes), limits);
+    dec.set_transformations(rusty_png::Transformations::EXPAND);
+    dec.read_info().map_err(|e| match e {
+        rusty_png::DecodingError::LimitsExceeded => Error::Limit("embedded image decoding"),
+        _ => Error::Malformed("embedded image dimensions"),
+    })
+}
+
+/// A PNG's pixels as 8-bit RGBA, decoded within `max_bytes`, converted as the `image` crate
+/// converted them (`into_rgba8`).
+fn png_rgba(bytes: &[u8], max_bytes: u64) -> Result<Vec<u8>, Error> {
+    use image::{DynamicImage, ImageBuffer, Luma, LumaA, Rgb, Rgba};
+    use rusty_png::{BitDepth, ColorType};
+    let bad = || Error::Malformed("embedded image decoding");
+    let mut reader = png_reader(bytes, max_bytes)?;
+    let (color, depth) = reader.output_color_type();
+    let (w, h) = (reader.info().width, reader.info().height);
+    if reader.output_buffer_size() as u64 > max_bytes {
+        return Err(Error::Limit("embedded image decoding"));
+    }
+    let mut buf = vec![0; reader.output_buffer_size()];
+    let out = reader.next_frame(&mut buf).map_err(|_| bad())?;
+    buf.truncate(out.buffer_size());
+    let img = if depth == BitDepth::Sixteen {
+        // PNG samples are big-endian.
+        let wide: Vec<u16> = buf.as_chunks::<2>().0.iter().map(|&c| u16::from_be_bytes(c)).collect();
+        match color {
+            ColorType::Grayscale => ImageBuffer::<Luma<u16>, _>::from_raw(w, h, wide).map(DynamicImage::ImageLuma16),
+            ColorType::GrayscaleAlpha => ImageBuffer::<LumaA<u16>, _>::from_raw(w, h, wide).map(DynamicImage::ImageLumaA16),
+            ColorType::Rgb => ImageBuffer::<Rgb<u16>, _>::from_raw(w, h, wide).map(DynamicImage::ImageRgb16),
+            ColorType::Rgba => ImageBuffer::<Rgba<u16>, _>::from_raw(w, h, wide).map(DynamicImage::ImageRgba16),
+            ColorType::Indexed => None,
+        }
+    } else {
+        match color {
+            ColorType::Grayscale => ImageBuffer::<Luma<u8>, _>::from_raw(w, h, buf).map(DynamicImage::ImageLuma8),
+            ColorType::GrayscaleAlpha => ImageBuffer::<LumaA<u8>, _>::from_raw(w, h, buf).map(DynamicImage::ImageLumaA8),
+            ColorType::Rgb => ImageBuffer::<Rgb<u8>, _>::from_raw(w, h, buf).map(DynamicImage::ImageRgb8),
+            ColorType::Rgba => ImageBuffer::<Rgba<u8>, _>::from_raw(w, h, buf).map(DynamicImage::ImageRgba8),
+            ColorType::Indexed => None,
+        }
+    };
+    Ok(img.ok_or_else(bad)?.into_rgba8().into_raw())
 }
 
 fn tag(prefix: &[u8; 3], c: usize) -> [u8; 4] {

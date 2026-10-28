@@ -9,6 +9,7 @@ description = "VectorCraft document model: artboards, layers, objects, appearanc
 workspace = true
 
 [dependencies]
+vectorcraft-picture = { workspace = true }
 vectorcraft-geom = { workspace = true }
 vectorcraft-color = { workspace = true }
 kurbo = { workspace = true }
@@ -22,5 +23,7 @@ serde_json = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]
+# image's own PNG, GIF and WebP codecs, for tests that write or read fixtures with them.
+image = { workspace = true, features = ["png", "gif", "webp"] }
 jpeg-encoder = { workspace = true }
 proptest = { workspace = true }

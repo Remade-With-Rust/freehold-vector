@@ -3,7 +3,6 @@
 //! ([`ImageBlob::proxy`]), and every image object of a document ([`Document::visit_images`]).
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::Cursor;
 use std::sync::Arc;
 
 use serde::{Deserialize, Deserializer, Serialize};
@@ -123,14 +122,12 @@ impl ImageBlob {
 /// `bytes` decoded and shrunk to fit [`PROXY_SIZE`] as a PNG; `None` when small enough already or
 /// undecodable.
 fn proxy_png(bytes: &[u8]) -> Option<Vec<u8>> {
-    let (w, h) = image::ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?.into_dimensions().ok()?;
+    let (w, h) = vectorcraft_picture::dimensions(bytes).ok()?;
     if w.max(h) <= PROXY_SIZE {
         return None;
     }
-    let small = image::load_from_memory(bytes).ok()?.thumbnail(PROXY_SIZE, PROXY_SIZE);
-    let mut png = Vec::new();
-    small.write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
-    Some(png)
+    let small = vectorcraft_picture::load(bytes).ok()?.thumbnail(PROXY_SIZE, PROXY_SIZE);
+    vectorcraft_picture::ToPng::to_png(&small).ok()
 }
 
 /// `n` and every descendant, opacity-mask art included.
@@ -354,6 +351,7 @@ impl Document {
 mod tests {
     use super::*;
     use crate::NodeId;
+    use std::io::Cursor;
     use vectorcraft_geom::Affine;
 
     fn png(w: u32, h: u32) -> Vec<u8> {

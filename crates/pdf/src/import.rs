@@ -1554,8 +1554,7 @@ impl<'p> Builder<'p> {
                 self.opaque.insert(mkey);
                 return None;
             };
-            let mut png = Vec::new();
-            image::GrayImage::from_raw(a.width, a.height, a.data)?.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
+            let png = vectorcraft_picture::ToPng::to_png(&image::GrayImage::from_raw(a.width, a.height, a.data)?).ok()?;
             let blob = ImageBlob::new("image/png", png);
             let k = blob.content_key();
             self.images.insert(k.clone(), blob);
@@ -1801,9 +1800,7 @@ impl<'p> Builder<'p> {
 
 fn rgba_png(rgba: Vec<u8>, w: u32, h: u32) -> Option<Vec<u8>> {
     let img = image::RgbaImage::from_raw(w, h, rgba)?;
-    let mut out = Vec::new();
-    img.write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png).ok()?;
-    Some(out)
+    vectorcraft_picture::ToPng::to_png(&img).ok()
 }
 
 fn resize_alpha(a: &LumaData, w: u32, h: u32) -> Vec<u8> {

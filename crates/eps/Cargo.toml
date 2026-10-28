@@ -9,6 +9,7 @@ description = "VectorCraft Encapsulated PostScript: a hand-written EPS writer (P
 workspace = true
 
 [dependencies]
+vectorcraft-picture = { workspace = true }
 vectorcraft-geom = { workspace = true }
 vectorcraft-color = { workspace = true }
 vectorcraft-doc = { workspace = true }
@@ -24,7 +25,7 @@ vectorcraft-render = { workspace = true }
 kurbo = { workspace = true }
 image = { workspace = true }
 flate2 = { workspace = true }
-ruzstd = { workspace = true }
+rusty_zstd = { workspace = true }
 # Images read through `CCITTFaxDecode`.
 hayro-ccitt = { workspace = true }
 # Live effects' params, as the art styles that name them give them.

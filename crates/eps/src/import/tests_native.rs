@@ -24,7 +24,7 @@ fn ascii85(data: &[u8]) -> String {
 }
 
 fn zstd(data: &str) -> Vec<u8> {
-    ruzstd::encoding::compress_to_vec(data.as_bytes(), ruzstd::encoding::CompressionLevel::Fastest)
+    rusty_zstd::compress_with(data.as_bytes(), rusty_zstd::CompressOptions { level: 1, checksum: false }).unwrap()
 }
 
 /// The editing copy of a file with `layers` (made by [`layer`]), 100 × 100 points.

@@ -2115,11 +2115,10 @@ impl<'a> Reader<'a> {
             self.warn("an image VectorCraft can't read was left out");
             return Ok(());
         };
-        let mut png = vec![];
-        if img.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).is_err() {
+        let Ok(png) = vectorcraft_picture::ToPng::to_png(&img) else {
             self.warn("an image VectorCraft can't read was left out");
             return Ok(());
-        }
+        };
         self.add_raster(ImageBlob::new("image/png", png), None, &m, (w as u32, h as u32))
     }
 
@@ -2152,8 +2151,7 @@ impl<'a> Reader<'a> {
         if alpha.iter().all(|v| *v == 255) {
             return None;
         }
-        let mut png = Vec::new();
-        image::GrayImage::from_raw(w, h, alpha.to_vec())?.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
+        let png = vectorcraft_picture::ToPng::to_png(&image::GrayImage::from_raw(w, h, alpha.to_vec())?).ok()?;
         let blob = ImageBlob::new("image/png", png);
         let key = blob.content_key();
         self.doc.images.entry(key.clone()).or_insert(blob);
@@ -2514,8 +2512,7 @@ fn preview_png(data: &[u8]) -> Option<(Vec<u8>, u32, u32)> {
             rgba.extend_from_slice(&[straight(r), straight(g), straight(b), a]);
         }
     }
-    let mut png = vec![];
-    image::RgbaImage::from_raw(width, height, rgba)?.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
+    let png = vectorcraft_picture::ToPng::to_png(&image::RgbaImage::from_raw(width, height, rgba)?).ok()?;
     Some((png, width, height))
 }
 

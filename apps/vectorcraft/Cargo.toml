@@ -31,6 +31,7 @@ rfd = { workspace = true }
 # wayland-data-control: native Wayland clipboard (Linux; X11 through XWayland only sees what X11 apps copied).
 arboard = { workspace = true, features = ["image-data", "wayland-data-control"] }
 image = { workspace = true }
+vectorcraft-picture = { workspace = true }
 webbrowser = { workspace = true }
 # The window's monitors, size and position (the same winit eframe runs on).
 winit = { version = "0.30", default-features = false }
@@ -96,6 +97,8 @@ zbus = "=5.19.0"
 winresource = "0.1"
 
 [dev-dependencies]
+# image's own PNG, GIF and WebP codecs, for tests that write or read fixtures with them.
+image = { workspace = true, features = ["png", "gif", "webp"] }
 # Bound socket buffers in real loopback transport deadline regressions.
 socket2 = { workspace = true }
 # src/portal_save.rs's tests build and read the portal's D-Bus values on every system.

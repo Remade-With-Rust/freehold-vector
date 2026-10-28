@@ -4,7 +4,6 @@
 //! native document can't be read opens as its embedded preview instead, with a warning that says
 //! why, and can't be placed.
 
-use std::io::Cursor;
 use std::sync::Arc;
 
 use kurbo::{Affine, BezPath, Point, Rect, Vec2};
@@ -49,13 +48,11 @@ fn preview(name: &str, bytes: &[u8], native: &vectorcraft_affinity::Error) -> Re
     let p = vectorcraft_affinity::preview(bytes).map_err(|e| err(format!("{native}; its embedded preview can't be read either ({e})")))?;
     // `raster_doc` normally probes PNG dimensions and keeps its encoded bytes. Verify this
     // untrusted preview's complete pixels first, so corrupt data cannot create a blank image.
-    let mut reader = image::ImageReader::with_format(Cursor::new(p.png), image::ImageFormat::Png);
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(4096);
     limits.max_image_height = Some(4096);
     limits.max_alloc = Some(128 << 20);
-    reader.limits(limits);
-    let _pixels = reader.decode().map_err(err)?;
+    let _pixels = vectorcraft_picture::decode_as(p.png, image::ImageFormat::Png, &limits).map_err(err)?;
     let d = raster_doc(name, p.png)?;
     Ok((
         d,
@@ -502,9 +499,7 @@ impl Builder {
             Pixels::Encoded(b) => b.clone(),
             Pixels::Rgba8(rgba) => {
                 let buf = image::RgbaImage::from_raw(img.width, img.height, rgba.clone())?;
-                let mut png = Vec::new();
-                buf.write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
-                png
+                vectorcraft_picture::ToPng::to_png(&buf).ok()?
             }
         };
         let r = match super::load::raster_image(&bytes) {

@@ -186,7 +186,7 @@ fn preview(doc: &Document, art: &Node, frame: Rect) -> Option<Vec<u8>> {
         let rgb = image::DynamicImage::ImageRgba8(rgba).to_rgb8();
         image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 80).encode_image(&rgb).ok()?;
     } else {
-        rgba.write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png).ok()?;
+        out = vectorcraft_picture::ToPng::to_png(&rgba).ok()?;
     }
     Some(out)
 }

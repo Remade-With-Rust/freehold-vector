@@ -17,7 +17,11 @@ synth = []
 crc32fast = { workspace = true }
 flate2 = { workspace = true }
 image = { workspace = true }
-ruzstd = "0.9.1"
+# Embedded PNG sources (Remade With Rust; the crate stays free of workspace dependencies).
+rusty_png = { workspace = true }
+rusty_zstd = { workspace = true }
 
 [dev-dependencies]
+# image's own PNG, GIF and WebP codecs, for tests that write or read fixtures with them.
+image = { workspace = true, features = ["png", "gif", "webp"] }
 proptest = { workspace = true }

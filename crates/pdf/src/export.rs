@@ -1859,7 +1859,7 @@ fn embed(blob: &vectorcraft_doc::ImageBlob, interpolate: bool) -> Option<Image> 
         _ => None,
     };
     direct.or_else(|| {
-        let rgba = image::load_from_memory(&bytes).ok()?.to_rgba8();
+        let rgba = vectorcraft_picture::load(&bytes).ok()?.to_rgba8();
         let (w, h) = rgba.dimensions();
         Some(Image::from_rgba8(rgba.into_raw(), w, h))
     })

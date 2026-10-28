@@ -48,6 +48,7 @@ vectorcraft-metafile = { path = "crates/metafile" }
 vectorcraft-plugins = { path = "crates/plugins" }
 vectorcraft-affinity = { path = "crates/affinity" }
 vectorcraft-scriptcheck = { path = "crates/scriptcheck" }
+vectorcraft-picture = { path = "crates/picture" }
 
 # foundation
 kurbo = { version = "0.13", features = ["serde"] }
@@ -71,7 +72,15 @@ wat = "1.228"
 # Without `text` (glyph runs, through glifo and a second skrifa): the renderer draws the outlines
 # vectorcraft-text gives it. The other default features stay.
 vello_cpu = { version = "0.2", default-features = false, features = ["std", "png", "u8_pipeline", "f32_pipeline"] }
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "gif", "tiff", "bmp", "tga"] }
+# PNG, GIF and WebP are read and written by the Remade With Rust codecs below, through
+# vectorcraft-picture; `image` keeps JPEG, TIFF, BMP and TGA and the pixel container. (Its PNG codec
+# is still compiled into the desktop app: eframe and arboard turn it on.)
+image = { version = "0.25", default-features = false, features = ["jpeg", "tiff", "bmp", "tga"] }
+# Remade With Rust picture codecs (pure Rust, MIT OR Apache-2.0): rusty_png has image-png 0.17's
+# API, rusty_gif gif 0.14's (its quantizer is new), rusty_webp image-webp 0.2's.
+rusty_png = "0.3.2"
+rusty_gif = { version = "0.1.2", default-features = false, features = ["std", "raii_no_panic", "color_quant"] }
+rusty_webp = "0.1.3"
 # Without `text` and the system fonts (fontdb, harfrust and skrifa, at other versions than ours):
 # SVG import reads `<text>` from the XML itself and never gives usvg a font. A test of the SVG
 # crate turns `text` on.
@@ -84,13 +93,14 @@ harfrust = "0.13"
 linesweeper = "0.5"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 rustix = { version = "1.1", default-features = false }
-# Zstandard decoder (pure Rust, builds for wasm32 too): the editing copy an EPS carries of its art.
-ruzstd = { version = "0.9.1", default-features = false, features = ["std"] }
+# Zstandard (Remade With Rust, pure Rust, builds for wasm32 too): the editing copy an EPS carries of
+# its art, and Affinity archives. Never turn on its `rusty-alloc` feature: the programs declare the
+# global allocator.
+rusty_zstd = "0.4.1"
 # CCITT Group 3 and Group 4 decoder (ITU-T T.4 and T.6): EPS images read through
 # `CCITTFaxDecode`. The PDF reader's hayro-syntax uses the same version.
 hayro-ccitt = "0.3"
 jpeg-encoder = { version = "0.6", default-features = false, features = ["std"] }
-gif = { version = "0.14", default-features = false, features = ["std", "raii_no_panic"] }
 # CMYK image samples (vectorcraft-doc's cmyk module): the image crate's own TIFF and JPEG
 # decoders, read directly (the image crate converts CMYK to RGB).
 tiff = "0.11"

@@ -6,7 +6,6 @@
 //! lies one pixel per point at 100 %, centered on the object's center and repeated in both
 //! directions.
 
-use std::io::Cursor;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use vectorcraft_geom::Point;
@@ -63,20 +62,16 @@ impl LoadedTexture {
     /// Its [`TEXTURE_IMAGE`] value: the gray levels as a grayscale PNG, base64; `None` when the
     /// PNG can't be written.
     pub fn to_stored(&self) -> Option<String> {
-        let img = image::GrayImage::from_raw(self.width, self.height, self.gray.clone())?;
-        let mut png = Vec::new();
-        img.write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
+        let png = vectorcraft_picture::png_bytes(self.width, self.height, image::ExtendedColorType::L8, &self.gray).ok()?;
         Some(base64_encode(&png))
     }
 
     /// The texture of a PNG's gray levels, decoded within [`vectorcraft_doc::MAX_RASTER_ALLOC`];
     /// `None` when `png` isn't a PNG or holds no pixels.
     fn from_png(png: &[u8]) -> Option<Self> {
-        let mut reader = image::ImageReader::with_format(Cursor::new(png), image::ImageFormat::Png);
         let mut limits = image::Limits::default();
         limits.max_alloc = Some(vectorcraft_doc::MAX_RASTER_ALLOC);
-        reader.limits(limits);
-        let img = reader.decode().ok()?.to_luma8();
+        let img = vectorcraft_picture::decode_as(png, image::ImageFormat::Png, &limits).ok()?.to_luma8();
         let (width, height) = img.dimensions();
         (width > 0 && height > 0).then(|| Self { width, height, gray: img.into_raw() })
     }

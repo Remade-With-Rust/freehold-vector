@@ -1,7 +1,6 @@
 //! Pixel access for embedded images: a stable content key and recolouring the pixels.
 
 use std::collections::HashMap;
-use std::io::Cursor;
 use std::sync::Arc;
 
 use crate::ImageBlob;
@@ -16,15 +15,13 @@ pub const MAX_RASTER_ALLOC: u64 = if cfg!(target_arch = "wasm32") { 512 << 20 } 
 /// the header first: the decoder's limit is on the file's samples, and a gray image is a quarter
 /// of what it becomes here (#1717).
 fn rgba_within(bytes: &[u8], max: u64) -> Option<image::RgbaImage> {
-    let (w, h) = image::ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?.into_dimensions().ok()?;
+    let (w, h) = vectorcraft_picture::dimensions(bytes).ok()?;
     if u64::from(w) * u64::from(h) > max / 4 {
         return None;
     }
-    let mut reader = image::ImageReader::new(Cursor::new(bytes)).with_guessed_format().ok()?;
     let mut limits = image::Limits::default();
     limits.max_alloc = Some(max);
-    reader.limits(limits);
-    Some(reader.decode().ok()?.into_rgba8())
+    Some(vectorcraft_picture::decode(bytes, &limits).ok()?.into_rgba8())
 }
 
 impl ImageBlob {
@@ -56,9 +53,7 @@ impl ImageBlob {
         if !changed {
             return None;
         }
-        let mut png = Vec::new();
-        img.write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
-        Some(Self::png(png))
+        Some(Self::png(vectorcraft_picture::ToPng::to_png(&img).ok()?))
     }
 }
 
@@ -177,6 +172,7 @@ fn sample_pixels(img: &image::RgbaImage, x: f64, y: f64, size: u32) -> Option<[u
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Cursor;
 
     fn blob(px: &[[u8; 4]], w: u32, h: u32) -> ImageBlob {
         let img = image::RgbaImage::from_raw(w, h, px.concat()).unwrap();

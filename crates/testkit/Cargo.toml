@@ -20,6 +20,7 @@ vectorcraft-svg = { workspace = true }
 kurbo = { workspace = true }
 serde_json = { workspace = true }
 proptest = { workspace = true }
-image = { workspace = true }
+# Tests read and write fixtures with image's own PNG, GIF and WebP codecs.
+image = { workspace = true, features = ["png", "gif", "webp"] }
 # A Group 4 encoder and the T.4 run codes, to write CCITT Group 3 TIFFs (`tiff::group3`).
 fax = "0.2"

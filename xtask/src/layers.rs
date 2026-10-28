@@ -63,6 +63,8 @@ pub const TABLE: &[(&str, Class)] = &[
     ("plugins", Class::Layer(2)),
     ("affinity", Class::Standalone),
     ("scriptcheck", Class::Standalone),
+    // Raster pictures through the Remade With Rust codecs, for every layer.
+    ("picture", Class::Standalone),
 ];
 
 /// Explicit orderings *within* a layer (earlier may be used by later).

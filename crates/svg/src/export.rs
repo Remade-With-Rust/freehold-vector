@@ -259,11 +259,7 @@ fn web_image(b: &ImageBlob) -> std::borrow::Cow<'_, ImageBlob> {
     if matches!(b.mime.as_str(), "image/png" | "image/jpeg" | "image/jpg" | "image/gif" | "image/webp" | "image/svg+xml") {
         return Cow::Borrowed(b);
     }
-    let png = image::load_from_memory(&b.bytes).ok().and_then(|img| {
-        let mut out = Vec::new();
-        img.write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png).ok()?;
-        Some(out)
-    });
+    let png = vectorcraft_picture::load(&b.bytes).ok().and_then(|img| vectorcraft_picture::ToPng::to_png(&img).ok());
     png.map_or(Cow::Borrowed(b), |png| Cow::Owned(ImageBlob::png(png)))
 }
 
@@ -1542,11 +1538,8 @@ impl Writer<'_> {
         let field = g.freeform_on(b).field(spread_scale(b));
         let q = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
         let rgba: Vec<u8> = field.grid(b, cols, rows).flat_map(|([r, g, bl], a)| [q(r), q(g), q(bl), q(a)]).collect();
-        let mut png = Vec::new();
         let Some(img) = image::RgbaImage::from_raw(u32::from(cols), u32::from(rows), rgba) else { return };
-        if img.write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).is_err() {
-            return;
-        }
+        let Ok(png) = vectorcraft_picture::ToPng::to_png(&img) else { return };
         self.warn("freeform gradients are written as images clipped to their shapes");
         let href = self.blob_href(&ImageBlob::new("image/png", png));
         let cid = self.fresh_id("clip-path");

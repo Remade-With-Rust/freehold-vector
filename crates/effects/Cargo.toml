@@ -9,6 +9,7 @@ description = "VectorCraft live effects evaluated to geometry"
 workspace = true
 
 [dependencies]
+vectorcraft-picture = { workspace = true }
 vectorcraft-geom = { workspace = true }
 vectorcraft-three-d = { workspace = true }
 vectorcraft-doc = { workspace = true }
@@ -20,4 +21,6 @@ kurbo = { workspace = true }
 serde_json = { workspace = true }
 
 [dev-dependencies]
+# image's own PNG, GIF and WebP codecs, for tests that write or read fixtures with them.
+image = { workspace = true, features = ["png", "gif", "webp"] }
 vectorcraft-color = { workspace = true }

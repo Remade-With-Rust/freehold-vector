@@ -444,7 +444,7 @@ impl<'a> Scene<'a> {
         }
         let blob = self.doc.images.get(key).filter(|b| !b.bytes.is_empty());
         let img = blob
-            .and_then(|b| image::load_from_memory(&b.bytes).ok())
+            .and_then(|b| vectorcraft_picture::load(&b.bytes).ok())
             .map(|i| Rgba::fitted(i.to_rgba8()))
             .filter(|i| i.width > 0 && i.height > 0)
             .map(Arc::new);

@@ -20,6 +20,7 @@ hayro-ccitt = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
+chrono = { workspace = true }
 
 [dev-dependencies]
 # image's own PNG, GIF and WebP codecs, for tests that write or read fixtures with them.

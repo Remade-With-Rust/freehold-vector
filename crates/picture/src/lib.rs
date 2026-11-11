@@ -149,6 +149,35 @@ pub fn original_color_type(data: &[u8]) -> ImageResult<ExtendedColorType> {
         }
     }
 }
+/// The ICC profile a PNG carries (its `iCCP` chunk, inflated), as `image`'s PNG decoder gave it
+/// from `icc_profile`. `None` for other formats, a PNG without one, or one that can't be read.
+pub fn png_icc_profile(data: &[u8]) -> Option<Vec<u8>> {
+    let reader = png_reader(data, &Limits::default()).ok()?;
+    reader.info().icc_profile.as_deref().map(<[u8]>::to_vec)
+}
+
+/// The orientation the picture's EXIF data gives, as `ImageDecoder::orientation` read it: from a
+/// PNG's `eXIf` chunk and a WebP's `EXIF` chunk here, from other formats through `image` (its JPEG
+/// decoder is compiled in). `None` when there is none or the data can't be read.
+pub fn orientation(data: &[u8]) -> Option<image::metadata::Orientation> {
+    use image::metadata::Orientation;
+    match format(data) {
+        Some(ImageFormat::Png) => {
+            let reader = png_reader(data, &Limits::default()).ok()?;
+            Orientation::from_exif_chunk(reader.info().exif_metadata.as_deref()?)
+        }
+        Some(ImageFormat::WebP) => {
+            let mut d = rusty_webp::WebPDecoder::new(Cursor::new(data)).ok()?;
+            Orientation::from_exif_chunk(&d.exif_metadata().ok()??)
+        }
+        Some(ImageFormat::Gif) => None,
+        _ => {
+            use image::ImageDecoder;
+            image_reader(data).ok()?.into_decoder().ok()?.orientation().ok()
+        }
+    }
+}
+
 /// Decodes a picture of any format `image` reads, guessed from its first bytes, within `limits`
 /// (width, height and allocation caps, as `image::ImageReader::limits` applied them).
 pub fn decode(data: &[u8], limits: &Limits) -> ImageResult<DynamicImage> {
@@ -462,6 +491,12 @@ pub fn jpeg_bytes(width: u32, height: u32, color: ExtendedColorType, pixels: &[u
 /// with the settings `image` 0.25 used by default (fast deflate, adaptive filter): 8- and 16-bit
 /// grey, grey+alpha, RGB and RGBA, the colour types `image`'s PNG encoder accepted.
 pub fn write_png(w: impl std::io::Write, width: u32, height: u32, color: ExtendedColorType, pixels: &[u8]) -> ImageResult<()> {
+    write_png_with_icc(w, width, height, color, pixels, None)
+}
+
+/// [`write_png`], with `icc` written as the PNG's ICC profile (its `iCCP` chunk) when given: what
+/// `image`'s `PngEncoder::set_icc_profile` wrote.
+pub fn write_png_with_icc(w: impl std::io::Write, width: u32, height: u32, color: ExtendedColorType, pixels: &[u8], icc: Option<&[u8]>) -> ImageResult<()> {
     use rusty_png::{BitDepth, ColorType};
     let (ct, depth) = match color {
         ExtendedColorType::L8 => (ColorType::Grayscale, BitDepth::Eight),
@@ -482,9 +517,11 @@ pub fn write_png(w: impl std::io::Write, width: u32, height: u32, color: Extende
         rusty_png::EncodingError::IoError(e) => ImageError::IoError(e),
         e => encoding(ImageFormat::Png, e),
     };
-    let mut enc = rusty_png::Encoder::new(w, width, height);
-    enc.set_color(ct);
-    enc.set_depth(depth);
+    let mut info = rusty_png::Info::with_size(width, height);
+    info.color_type = ct;
+    info.bit_depth = depth;
+    info.icc_profile = icc.map(|p| std::borrow::Cow::Owned(p.to_vec()));
+    let mut enc = rusty_png::Encoder::with_info(w, info).map_err(png)?;
     enc.set_compression(rusty_png::Compression::Fast);
     enc.set_adaptive_filter(rusty_png::AdaptiveFilterType::Adaptive);
     let mut writer = enc.write_header().map_err(png)?;

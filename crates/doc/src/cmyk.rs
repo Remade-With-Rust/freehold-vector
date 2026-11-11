@@ -116,7 +116,7 @@ pub fn oversized_tiff(bytes: &[u8]) -> Option<(u32, u32)> {
 }
 
 /// The color type of TIFF `bytes` and its decoder; `None` for [`oversized_tiff`] images too.
-fn tiff(bytes: &[u8]) -> Option<(tiff::ColorType, tiff::decoder::Decoder<Cursor<&[u8]>>)> {
+pub(crate) fn tiff(bytes: &[u8]) -> Option<(tiff::ColorType, tiff::decoder::Decoder<Cursor<&[u8]>>)> {
     if !is_tiff(bytes) || oversized_tiff(bytes).is_some() {
         return None;
     }
@@ -184,6 +184,21 @@ impl ImageBlob {
     /// header.
     pub fn is_cmyk(&self) -> bool {
         jpeg_components(&self.bytes) == Some(4) || tiff(&self.bytes).is_some_and(|(t, _)| matches!(t, tiff::ColorType::CMYK(8 | 16)))
+    }
+
+    /// Does the image hold CMYK samples of 16 bits (a CMYK TIFF), which [`Self::cmyk`] gives at 8
+    /// bits? Reads only its header.
+    pub fn is_cmyk16(&self) -> bool {
+        tiff(&self.bytes).is_some_and(|(t, _)| matches!(t, tiff::ColorType::CMYK(16)))
+    }
+
+    /// The width and height a JPEG or TIFF says it has, for any color type. Reads only its header.
+    pub fn header_size(&self) -> Option<(u32, u32)> {
+        let bytes = self.bytes.as_slice();
+        if bytes.starts_with(&[0xFF, 0xD8]) {
+            return vectorcraft_picture::dimensions(bytes).ok();
+        }
+        tiff(bytes).and_then(|(_, mut d)| d.dimensions().ok())
     }
 
     /// The ink amounts of a CMYK image; `None` for other images, and ones that can't be decoded
@@ -604,6 +619,37 @@ mod tests {
     }
 
     #[test]
+    fn a_header_gives_the_size_without_the_samples() {
+        assert_eq!(ImageBlob::cmyk_tiff(&inks()).unwrap().header_size(), Some((3, 2)));
+        // A CMYK TIFF of 6000 × 6000 pixels whose samples aren't there.
+        let mut t = b"II*\0\x08\0\0\0\x07\0".to_vec();
+        // Bits per sample: four values, after the entries (8 + 2 + 7 × 12 + 4 = 98).
+        let entries = [
+            (256u16, 4u16, 1u32, 6000u32),
+            (257, 4, 1, 6000),
+            (258, 3, 4, 98),
+            (262, 3, 1, 5),
+            (273, 4, 1, 106),
+            (277, 3, 1, 4),
+            (279, 4, 1, 144_000_000),
+        ];
+        for (tag, kind, count, value) in entries {
+            t.extend_from_slice(&tag.to_le_bytes());
+            t.extend_from_slice(&kind.to_le_bytes());
+            t.extend_from_slice(&count.to_le_bytes());
+            t.extend_from_slice(&value.to_le_bytes());
+        }
+        t.extend_from_slice(&0u32.to_le_bytes());
+        t.extend_from_slice(&[8, 0, 8, 0, 8, 0, 8, 0]);
+        let big = ImageBlob::new("image/tiff", t);
+        assert!(big.is_cmyk());
+        assert_eq!(big.header_size(), Some((6000, 6000)));
+        assert_eq!(big.cmyk(), None);
+        let png = vectorcraft_picture::ToPng::to_png(&image::RgbaImage::new(2, 2)).unwrap();
+        assert_eq!(ImageBlob::png(png).header_size(), None, "not a JPEG or TIFF");
+    }
+
+    #[test]
     fn a_cmyk_image_samples_its_ink_amounts() {
         let b = ImageBlob::cmyk_tiff(&inks()).unwrap();
         assert_eq!(b.sample_cmyk_object(0.5, 0.5, (3, 2), 1), Some([0, 40, 100, 0]));
@@ -612,8 +658,7 @@ mod tests {
         // 3 × 3 around (1, 0), clipped to the image: all six pixels averaged.
         assert_eq!(b.sample_cmyk_object(1.5, 0.5, (3, 2), 3), Some([45, 55, 69, 56]));
         assert_eq!(b.sample_cmyk_object(3.5, 0.5, (3, 2), 1), None, "outside");
-        let mut png = Vec::new();
-        image::RgbaImage::new(2, 2).write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+        let png = vectorcraft_picture::ToPng::to_png(&image::RgbaImage::new(2, 2)).unwrap();
         assert_eq!(ImageBlob::png(png).sample_cmyk_object(0.5, 0.5, (2, 2), 1), None, "an RGB image has no inks");
     }
 
@@ -636,8 +681,7 @@ mod tests {
 
     #[test]
     fn other_images_are_not_cmyk() {
-        let mut png = Vec::new();
-        image::RgbaImage::new(2, 2).write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+        let png = vectorcraft_picture::ToPng::to_png(&image::RgbaImage::new(2, 2)).unwrap();
         let mut jpg = Vec::new();
         image::RgbImage::new(8, 8).write_to(&mut Cursor::new(&mut jpg), image::ImageFormat::Jpeg).unwrap();
         for b in [ImageBlob::png(png), ImageBlob::new("image/jpeg", jpg), ImageBlob::new("image/tiff", b"II*\0junk".to_vec())] {

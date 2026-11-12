@@ -3,13 +3,13 @@ use std::process::{Command, Stdio};
 
 use serde_json::{Value, json};
 
-const BIN: &str = env!("CARGO_BIN_EXE_vectorcraft-cli");
+const BIN: &str = env!("CARGO_BIN_EXE_freehold-vector-cli");
 
 /// Returns the path of `name` in `vectorcraft-cli-test-<pid>` in the temp folder. The first call removes
 /// that folder and creates it again empty.
 fn tmp(name: &str) -> std::path::PathBuf {
     static DIR: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
-    DIR.get_or_init(|| empty_dir(std::env::temp_dir().join(format!("vectorcraft-cli-test-{}", std::process::id())))).join(name)
+    DIR.get_or_init(|| empty_dir(std::env::temp_dir().join(format!("freehold-vector-cli-test-{}", std::process::id())))).join(name)
 }
 
 /// Removes `dir` and everything in it, creates it again empty and returns it.
@@ -25,9 +25,9 @@ fn approval_param_needs_the_start_up_flag(key: &str, value: Value) {
     let module = vectorcraft_format::base64_encode(include_bytes!("../../../../crates/plugins/tests/fixtures/desaturate.wasm"));
     let steps = tmp(&format!("{key}.json"));
     std::fs::write(&steps, json!([{"command": "plugin.install", "params": {"dataBase64": module, key: value}}]).to_string()).unwrap();
-    let config = empty_dir(std::env::temp_dir().join(format!("vectorcraft-cli-test-{key}-{}", std::process::id())));
+    let config = empty_dir(std::env::temp_dir().join(format!("freehold-vector-cli-test-{key}-{}", std::process::id())));
     let run = |extra: &[&str]| {
-        Command::new(BIN).env("VECTORCRAFT_CONFIG_DIR", &config).args(["run", "--commands", steps.to_str().unwrap()]).args(extra).output().unwrap()
+        Command::new(BIN).arg("--allow-plugins").env("VECTORCRAFT_CONFIG_DIR", &config).args(["run", "--commands", steps.to_str().unwrap()]).args(extra).output().unwrap()
     };
     let out = run(&[]);
     assert!(!out.status.success());
@@ -36,9 +36,10 @@ fn approval_param_needs_the_start_up_flag(key: &str, value: Value) {
     let out = run(&["--allow-plugin-grants"]);
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
 
-    let mcp_config = empty_dir(std::env::temp_dir().join(format!("vectorcraft-cli-test-mcp-{key}-{}", std::process::id())));
+    let mcp_config = empty_dir(std::env::temp_dir().join(format!("freehold-vector-cli-test-mcp-{key}-{}", std::process::id())));
     let mcp_install = |extra: &[&str]| -> Value {
         let mut child = Command::new(BIN)
+            .arg("--allow-plugins")
             .env("VECTORCRAFT_CONFIG_DIR", &mcp_config)
             .args(["mcp", "--headless"])
             .args(extra)
@@ -103,7 +104,7 @@ fn commands_prints_catalogue() {
 fn run_batch_exports() {
     let svg = tmp("batch.svg");
     let png = tmp("batch.png");
-    let dc = tmp("batch.vectorcraft");
+    let dc = tmp("batch.free-vector");
     let out = Command::new(BIN)
         .args(["run", "--cmd", "file.new", "--params", r#"{"width":200,"height":100}"#])
         .args(["--cmd", "shape.ellipse", "--params", r#"{"x":10,"y":10,"width":80,"height":60}"#])
@@ -324,7 +325,7 @@ fn help_later_in_the_line_prints_the_usage() {
 fn help_as_an_option_value_goes_to_the_option() {
     let out = Command::new(BIN).args(["run", "--cmd", "-h"]).output().unwrap();
     let err = String::from_utf8_lossy(&out.stderr);
-    assert!(!out.status.success() && err.contains("vectorcraft-cli: step 0 (-h):") && out.stdout.is_empty(), "{err}");
+    assert!(!out.status.success() && err.contains("freehold-vector-cli: step 0 (-h):") && out.stdout.is_empty(), "{err}");
     let out = Command::new(BIN).args(["convert", "in.svg", "--range", "-h"]).output().unwrap();
     let err = String::from_utf8_lossy(&out.stderr);
     assert!(!out.status.success() && err.contains("convert needs IN and OUT") && out.stdout.is_empty(), "{err}");
@@ -349,7 +350,7 @@ fn mcp_headless_over_stdio() {
     assert!(out.status.success());
     let replies: Vec<Value> = String::from_utf8(out.stdout).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect();
     assert_eq!(replies.iter().map(|r| r["id"].as_u64().unwrap()).collect::<Vec<_>>(), [1, 2, 3, 4]);
-    assert_eq!(replies[0]["result"]["serverInfo"]["name"], "vectorcraft");
+    assert_eq!(replies[0]["result"]["serverInfo"]["name"], "freehold-vector");
     assert_eq!(replies[2]["result"]["isError"], false);
     assert_eq!(replies[3]["result"]["content"][0]["type"], "image");
 }
@@ -466,7 +467,7 @@ fn automation_roots(base: &std::path::Path) {
     fails(&["mcp", "--automation-write-root"], "needs a folder");
     fails(
         &["mcp", "--connect", "127.0.0.1:1", &format!("--automation-write-root={}", dir("out"))],
-        "a running app enforces its own roots: start it with `vectorcraft --control <port>",
+        "a running app enforces its own roots: start it with `freehold-vector --control <port>",
     );
 
     let mut child = Command::new(BIN)
@@ -483,7 +484,7 @@ fn automation_roots(base: &std::path::Path) {
         call(2, "open_file", json!({"path": file("outside", "b.svg")})),
         call(3, "export", json!({"path": file("out", "a.png")})),
         call(4, "export", json!({"path": file("in", "a.png")})),
-        call(5, "save_file", json!({"path": file("outside", "a.vectorcraft")})),
+        call(5, "save_file", json!({"path": file("outside", "a.free-vector")})),
         call(6, "open_file", json!({"path": file("in", "../outside/b.svg")})),
         call(7, "export", json!({"path": file("out", "../outside/traversal.png")})),
     ];
@@ -499,7 +500,7 @@ fn automation_roots(base: &std::path::Path) {
         expected_errors.extend([true; 4]);
     }
     // An access error is per request: the server continues and can still save inside its root.
-    calls.push(call(12, "save_file", json!({"path": file("out", "allowed.vectorcraft")})));
+    calls.push(call(12, "save_file", json!({"path": file("out", "allowed.free-vector")})));
     expected_errors.push(false);
     {
         let mut stdin = child.stdin.take().unwrap();
@@ -513,8 +514,8 @@ fn automation_roots(base: &std::path::Path) {
     let errors: Vec<bool> = replies.iter().map(|r| r["result"]["isError"] == true).collect();
     assert_eq!(errors, expected_errors, "{replies:?}");
     assert!(replies[1]["result"]["content"][0]["text"].as_str().unwrap().contains("outside the read root"));
-    assert!(base.join("out/a.png").is_file() && !base.join("in/a.png").exists() && !base.join("outside/a.vectorcraft").exists());
-    assert!(base.join("out/allowed.vectorcraft").is_file());
+    assert!(base.join("out/a.png").is_file() && !base.join("in/a.png").exists() && !base.join("outside/a.free-vector").exists());
+    assert!(base.join("out/allowed.free-vector").is_file());
     for denied in ["traversal.png", "escaped.png", "missing.png"] {
         assert!(!base.join("outside").join(denied).exists(), "{denied}");
     }
@@ -578,7 +579,7 @@ fn exercise_mcp_core(
         json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"0"}}}),
     );
     let r = mcp_recv(lines, notes, 1);
-    assert_eq!(r["result"]["serverInfo"]["name"], "vectorcraft");
+    assert_eq!(r["result"]["serverInfo"]["name"], "freehold-vector");
     assert!(r["result"]["capabilities"]["prompts"].is_object(), "{r}");
     mcp_send(stdin, json!({"jsonrpc":"2.0","method":"notifications/initialized"}));
 
@@ -609,7 +610,7 @@ fn exercise_mcp_core(
     assert_eq!(r["result"]["isError"], false, "{r}");
     let id: i64 = serde_json::from_str::<Value>(r["result"]["content"][0]["text"].as_str().unwrap()).unwrap()["id"].as_i64().unwrap();
 
-    mcp_send(stdin, json!({"jsonrpc":"2.0","id":8,"method":"resources/read","params":{"uri": format!("vectorcraft://object/{id}")}}));
+    mcp_send(stdin, json!({"jsonrpc":"2.0","id":8,"method":"resources/read","params":{"uri": format!("freehold-vector://object/{id}")}}));
     let r = mcp_recv(lines, notes, 8);
     let body: Value = serde_json::from_str(r["result"]["contents"][0]["text"].as_str().unwrap()).unwrap();
     assert_eq!(body["id"].as_i64(), Some(id), "{body}");
@@ -621,9 +622,9 @@ fn exercise_mcp_resource_errors(
     notes: &mut Vec<Value>,
 ) {
     // Unknown resources (-32002) and bad template values (-32602) stay apart.
-    mcp_send(stdin, json!({"jsonrpc":"2.0","id":9,"method":"resources/read","params":{"uri":"vectorcraft://nope" }}));
+    mcp_send(stdin, json!({"jsonrpc":"2.0","id":9,"method":"resources/read","params":{"uri":"freehold-vector://nope" }}));
     assert_eq!(mcp_recv(lines, notes, 9)["error"]["code"], -32002);
-    mcp_send(stdin, json!({"jsonrpc":"2.0","id":10,"method":"resources/read","params":{"uri":"vectorcraft://object/"}}));
+    mcp_send(stdin, json!({"jsonrpc":"2.0","id":10,"method":"resources/read","params":{"uri":"freehold-vector://object/"}}));
     assert_eq!(mcp_recv(lines, notes, 10)["error"]["code"], -32602);
 }
 

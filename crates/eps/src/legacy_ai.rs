@@ -80,7 +80,7 @@ mod writer;
 use encoding::{gradient_def, latin_string};
 #[cfg(test)]
 use encoding::{rotated, writable};
-pub(crate) use prolog::PROCSET;
+pub(crate) use prolog::{OLD_PROCSET, PROCSET};
 use prolog::{PROLOG, PS_HEADER, fonts};
 use writer::Writer;
 
@@ -208,7 +208,7 @@ pub fn export_legacy_ai(doc: &Document, o: &LegacyAiOptions) -> Result<LegacyAiO
     let mut s = String::new();
     s.push_str(PS_HEADER);
     s.push('\n');
-    let _ = writeln!(s, "%%Creator: VectorCraft {}", env!("CARGO_PKG_VERSION"));
+    let _ = writeln!(s, "%%Creator: Freehold Vector {}", env!("CARGO_PKG_VERSION"));
     let _ = writeln!(s, "%%Title: {}", latin_string(&title));
     if let Some(t) = o.created {
         let [y, mo, d, h, mi, _] = vectorcraft_doc::metadata::civil(t);

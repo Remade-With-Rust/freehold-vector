@@ -95,9 +95,9 @@ mod tests {
             (st.is_dirty(), st.path.clone())
         };
         for (command, path, message) in [
-            ("file.save", "/docs/Poster.vectorcraft", "Can't save “Poster.vectorcraft”."),
-            ("file.saveAs", "/docs/Poster.vectorcraft", "Can't save “Poster.vectorcraft”."),
-            ("file.saveCopy", "/docs/Copy.vectorcraft", "Can't save “Copy.vectorcraft”."),
+            ("file.save", "/docs/Poster.free-vector", "Can't save “Poster.free-vector”."),
+            ("file.saveAs", "/docs/Poster.free-vector", "Can't save “Poster.free-vector”."),
+            ("file.saveCopy", "/docs/Copy.free-vector", "Can't save “Copy.free-vector”."),
             ("file.exportAs", "/docs/Poster.png", "Can't export “Poster.png”."),
             ("file.export.pdf", "/docs/Poster.pdf", "Can't save “Poster.pdf”."),
         ] {
@@ -110,14 +110,14 @@ mod tests {
         }
         // An agent waiting on its request gets the error as its reply, and no dialog.
         app.ui.answering_control = true;
-        assert!(app.run("file.save", json!({"path": "/docs/Poster.vectorcraft"})).is_err());
+        assert!(app.run("file.save", json!({"path": "/docs/Poster.free-vector"})).is_err());
         app.ui.answering_control = false;
         assert!(app.ui.dialog.is_none() && app.ui.told.is_empty());
         // Under another dialog (a background save that fails later) the message waits its turn,
         // once, and is drawn when that dialog is closed.
         dialogs::confirm::ask(&mut app, "Delete the swatch?", "", "edit.undo", json!({}));
         for _ in 0..2 {
-            report_write_error(&mut app, false, "/docs/Poster.vectorcraft", "the disk is full");
+            report_write_error(&mut app, false, "/docs/Poster.free-vector", "the disk is full");
         }
         assert_eq!((app.ui.dialog.as_ref().map(|d| d.kind.as_str()), app.ui.told.len()), (Some(dialogs::confirm::KIND), 1));
         app.ui.dialog = None;
@@ -130,7 +130,7 @@ mod tests {
         let d = app.ui.dialog.as_ref().expect("the message is shown, and stays");
         assert_eq!(
             (d.kind.as_str(), d.str("message").as_str(), d.str("detail").as_str()),
-            (dialogs::confirm::MESSAGE, "Can't save “Poster.vectorcraft”.", "the disk is full")
+            (dialogs::confirm::MESSAGE, "Can't save “Poster.free-vector”.", "the disk is full")
         );
         assert!(app.ui.told.is_empty());
     }
@@ -150,13 +150,13 @@ mod tests {
             let st = app.session.doc().unwrap();
             (st.is_dirty(), st.path.clone())
         };
-        let e = save(&mut app, SaveMode::Save, &json!({"path": "Poster.vectorcraft"}), false).unwrap_err();
+        let e = save(&mut app, SaveMode::Save, &json!({"path": "Poster.free-vector"}), false).unwrap_err();
         assert!(e.contains("the browser refused the download"), "{e}");
         assert_eq!(unsaved(&app), (true, None));
         // Save Changes › Save: not saved, so not closed.
         let (i, uid) = (app.session.active_index().unwrap(), app.session.doc().unwrap().uid);
         app.ui.dialog = Some(crate::state::Dialog::new(crate::unsaved::KIND, json!({"index": i, "uid": uid, "name": "Poster", "then": "close"})));
-        app.session.doc_mut().unwrap().path = Some("Poster.vectorcraft".into());
+        app.session.doc_mut().unwrap().path = Some("Poster.free-vector".into());
         assert!(crate::unsaved::confirm(&mut app).is_err());
         assert_eq!((app.session.documents().len(), app.session.doc().unwrap().is_dirty()), (1, true));
         // Once the download starts, the save counts.
@@ -280,13 +280,13 @@ mod tests {
         let (mut app, written) = app();
         app.session.execute("file.new", &json!({"width": 100, "height": 50, "artboards": 2})).unwrap();
         app.session.execute("artboard.setProps", &json!({"index": 1, "width": 40})).unwrap();
-        app.session.doc_mut().unwrap().path = Some("/tmp/doc.vectorcraft".into());
+        app.session.doc_mut().unwrap().path = Some("/tmp/doc.free-vector".into());
         export(&mut app, None, Some("/tmp/b.png".into()), &json!({"artboard": 1, "scale": 2})).unwrap();
-        export(&mut app, None, Some("/tmp/copy.vectorcraft".into()), &Value::Null).unwrap();
+        export(&mut app, None, Some("/tmp/copy.free-vector".into()), &Value::Null).unwrap();
         let w = written.borrow();
         assert_eq!(&w[0].1[16..20], 80u32.to_be_bytes(), "artboard 1 (40 pt) at scale 2");
         assert!(vectorcraft_format::sniff(&w[1].1));
-        assert_eq!(app.session.active().unwrap().path.as_deref(), Some("/tmp/doc.vectorcraft"));
+        assert_eq!(app.session.active().unwrap().path.as_deref(), Some("/tmp/doc.free-vector"));
         drop(w);
         assert!(export(&mut app, None, Some("/tmp/x.dwg".into()), &Value::Null).is_err(), "DWG can't be written");
     }
@@ -348,7 +348,7 @@ mod tests {
         let lib = app.run("library.create", json!({"name": "Brand"})).unwrap()["id"].as_str().unwrap().to_string();
         let library = app.run("library.export", json!({ "library": lib })).unwrap()["data"].as_str().unwrap().to_string();
         let styles = app.run("graphicStyle.saveLibrary", json!({"name": "Kit"})).unwrap()["data"].as_str().unwrap().to_string();
-        for (file, text, name) in [("pack.vcexportpresets", presets, "Pack"), ("brand.vclibrary", library, "Brand"), ("kit.vcstyles", styles, "Kit")]
+        for (file, text, name) in [("pack.free-vector-export-presets", presets, "Pack"), ("brand.free-vector-library", library, "Brand"), ("kit.free-vector-styles", styles, "Kit")]
         {
             let mut bytes = text.as_bytes().to_vec();
             bytes.insert(text.find(name).unwrap() + 2, 0xFF);

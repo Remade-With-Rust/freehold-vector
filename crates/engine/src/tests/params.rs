@@ -212,7 +212,7 @@ fn save_options_refuse_a_key_no_save_format_reads() {
         for given in [
             json!({"path": "a.svg", "compress": true}),
             json!({"path": "a.pdf", "options": {"preview": true, "styling": "style"}}),
-            json!({"path": "a.vectorcraft", "standard": "pdfX4", "marks": {"trim": true}}),
+            json!({"path": "a.free-vector", "standard": "pdfX4", "marks": {"trim": true}}),
             json!({"path": "a.ai", "acknowledgeLoss": true, "modified": null, "svg": {"minify": true}}),
             json!({"path": "a.svg", "svg": {"styling": "css", "artboard": 0, "useArtboards": true}}),
         ] {

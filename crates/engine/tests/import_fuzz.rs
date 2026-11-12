@@ -1161,7 +1161,7 @@ fn saved_text_styles() -> String {
         let options = vectorcraft_format::SaveOptions { version: 2, pretty: true, ..vectorcraft_format::SaveOptions::default() };
         let text = String::from_utf8(vectorcraft_format::save_with(&s.doc().unwrap().doc, &options).unwrap()).unwrap();
         // Undamaged, it loads both styles.
-        let r = rich_session().execute("textStyle.loadAll", &json!({"data": text, "name": "fuzz.vectorcraft"})).unwrap();
+        let r = rich_session().execute("textStyle.loadAll", &json!({"data": text, "name": "fuzz.free-vector"})).unwrap();
         assert_eq!((&r["charStyles"]["added"], &r["paraStyles"]["added"]), (&json!(["Lead"]), &json!(["Centered"])));
         text
     })
@@ -1173,7 +1173,7 @@ fn saved_text_styles() -> String {
 fn text_styles(what: &str, data: &str) -> Result<(), TestCaseError> {
     survive(what, || {
         let mut s = rich_session();
-        let r = no_panic(s.execute("textStyle.loadAll", &json!({"data": data, "name": "fuzz.vectorcraft"}))).ok()?;
+        let r = no_panic(s.execute("textStyle.loadAll", &json!({"data": data, "name": "fuzz.free-vector"}))).ok()?;
         let _ = no_panic(s.execute("select.all", &json!({})));
         for (list, kind) in [("charStyles", "charStyle"), ("paraStyles", "paraStyle")] {
             for name in r[list]["added"].as_array().into_iter().flatten() {
@@ -1327,7 +1327,7 @@ proptest! {
     #![proptest_config(config())]
 
     #[test]
-    fn library_garbage_never_panics(s in ".{0,300}", head in prop::sample::select(vec!["", "GIMP Palette\n","{\"format\": \"vcswatches\", ", "{\"format\": \"vcstyles\", ", "{\"format\": \"vcflattener\", ", "{\"format\": \"vcexportpresets\", ", "{\"name\": \"L\", "])) {
+    fn library_garbage_never_panics(s in ".{0,300}", head in prop::sample::select(vec!["", "GIMP Palette\n","{\"format\": \"free-vector-swatches\", ", "{\"format\": \"free-vector-styles\", ", "{\"format\": \"free-vector-flattener\", ", "{\"format\": \"free-vector-export-presets\", ", "{\"name\": \"L\", "])) {
         let data = format!("{head}{s}");
         swatches("swatch library garbage", &data)?;
         styles("style library garbage", &data)?;
@@ -1338,7 +1338,7 @@ proptest! {
 
     #[test]
     fn mutated_swatch_libraries_never_panic(cut in 0usize..20_000, edits in prop::collection::vec(arb_edit(), 0..10), gpl in any::<bool>()) {
-        let text = saved("swatch.library.save", json!({"format": if gpl { "gpl" } else { "vcswatches" }}));
+        let text = saved("swatch.library.save", json!({"format": if gpl { "gpl" } else { "free-vector-swatches" }}));
         swatches("mutated swatch library", &mutate_text(&text, cut, &edits))?;
     }
 
@@ -2133,13 +2133,13 @@ proptest! {
     #![proptest_config(config())]
 
     #[test]
-    fn pdf_presets_garbage_never_panics(s in ".{0,300}", head in prop::sample::select(vec!["", "{\"format\": \"vcpdfpresets\", ", "{\"format\": \"vcpdfpresets\", \"presets\": [{\"name\": \"x\", \"settings\": "])) {
+    fn pdf_presets_garbage_never_panics(s in ".{0,300}", head in prop::sample::select(vec!["", "{\"format\": \"free-vector-pdf-presets\", ", "{\"format\": \"free-vector-pdf-presets\", \"presets\": [{\"name\": \"x\", \"settings\": "])) {
         pdf_presets("pdf presets garbage", &format!("{head}{s}"))?;
     }
 
     #[test]
     fn mutated_pdf_presets_never_panic(cut in 0usize..20_000, edits in prop::collection::vec(arb_edit(), 0..10)) {
-        let text = saved("pdf.preset.export", json!({"names": ["VectorCraft Default", "Smallest File Size", "PDF/X-4:2010"]}));
+        let text = saved("pdf.preset.export", json!({"names": ["Freehold Vector Default", "Smallest File Size", "PDF/X-4:2010"]}));
         pdf_presets("mutated pdf presets", &mutate_text(&text, cut, &edits))?;
     }
 }
@@ -2251,7 +2251,7 @@ proptest! {
         }
         let _ = vectorcraft_format::sniff(&bytes);
         let _ = vectorcraft_format::preview(&bytes);
-        survive("mutated native file", || vectorcraft_engine::cmd::fileio::load("x.vectorcraft", &bytes).ok().map(|l| l.doc))?;
+        survive("mutated native file", || vectorcraft_engine::cmd::fileio::load("x.free-vector", &bytes).ok().map(|l| l.doc))?;
     }
 }
 
@@ -2269,7 +2269,7 @@ fn native_area_type_with_2_to_the_60_rows_or_columns_opens_renders_and_exports()
         t.area.rows = rows;
         t.area.columns = columns;
         let file = vectorcraft_format::base64_encode(&vectorcraft_format::save(&d, false));
-        s.execute("document.open", &json!({"name": "x.vectorcraft", "dataBase64": file})).unwrap();
+        s.execute("document.open", &json!({"name": "x.free-vector", "dataBase64": file})).unwrap();
         let opened = (*s.doc().unwrap().doc).clone();
         let Some(vectorcraft_doc::NodeKind::Text(t)) = opened.node(id).map(|n| &n.kind) else { panic!("area type") };
         assert_eq!((t.area.rows, t.area.columns), (rows.min(100), columns.min(100)));
@@ -2574,7 +2574,7 @@ fn the_cmyk_images_fixture_reads_its_inks_and_mask() {
 /// PostScript is read.
 fn foreign_eps_sample() -> Vec<u8> {
     let mut bytes = eps_sample();
-    let marker = b"%VectorCraft_BeginData: native";
+    let marker = b"%FreeholdVector_BeginData: native";
     let at = bytes.windows(marker.len()).position(|w| w == marker).unwrap();
     bytes[at + marker.len() - 1] = b'x';
     bytes
@@ -2918,7 +2918,7 @@ proptest! {
     #![proptest_config(config())]
 
     #[test]
-    fn print_presets_garbage_never_panics(s in ".{0,300}", head in prop::sample::select(vec!["", "{\"format\": \"vcprintpresets\", ", "{\"format\": \"vcprintpresets\", \"presets\": [{\"name\": \"x\", \"settings\": "])) {
+    fn print_presets_garbage_never_panics(s in ".{0,300}", head in prop::sample::select(vec!["", "{\"format\": \"free-vector-print-presets\", ", "{\"format\": \"free-vector-print-presets\", \"presets\": [{\"name\": \"x\", \"settings\": "])) {
         print_presets("print presets garbage", &format!("{head}{s}"))?;
     }
 
@@ -2951,7 +2951,7 @@ proptest! {
     #![proptest_config(config())]
 
     #[test]
-    fn perspective_presets_garbage_never_panics(s in ".{0,300}", head in prop::sample::select(vec!["", "{\"format\": \"vcperspective\", ", "{\"format\": \"vcperspective\", \"presets\": [{\"name\": \"x\", \"kind\": 3, \"scale\": "])) {
+    fn perspective_presets_garbage_never_panics(s in ".{0,300}", head in prop::sample::select(vec!["", "{\"format\": \"free-vector-perspective\", ", "{\"format\": \"free-vector-perspective\", \"presets\": [{\"name\": \"x\", \"kind\": 3, \"scale\": "])) {
         perspective_presets("perspective presets garbage", &format!("{head}{s}"))?;
     }
 
@@ -6719,7 +6719,7 @@ fn brushed_document(kind: usize, art: usize) -> Document {
 
 /// `doc` saved, opened again, drawn, exported and edited: nothing overflows.
 fn art_by_name_survives(what: &str, doc: Document) {
-    let (back, _) = open_deep("named.vectorcraft", &vectorcraft_format::save_file(&doc)).expect("opens");
+    let (back, _) = open_deep("named.free-vector", &vectorcraft_format::save_file(&doc)).expect("opens");
     let mut s = vectorcraft_engine::Session::new();
     s.add_document(back, None);
     for (cmd, p) in [
@@ -6828,7 +6828,7 @@ fn a_native_file_nested_too_deep_is_merged_or_refused() {
     on_a_small_stack(|| {
         // Saved before the cap by a version that could still open it: opened, the deepest merged.
         let old = vectorcraft_format::save_file(&nested_document(MAX_DEPTH + 2));
-        let (doc, warnings) = open_deep("old.vectorcraft", &old).expect("opens");
+        let (doc, warnings) = open_deep("old.free-vector", &old).expect("opens");
         assert!(merged(&warnings), "{warnings:?}");
         assert_eq!(paths_in(&doc), MAX_DEPTH + 3, "no art is lost");
         // Deeper than any version could open, and a hostile file: an error that says why. Written
@@ -6838,7 +6838,7 @@ fn a_native_file_nested_too_deep_is_merged_or_refused() {
         let at = text.find("\"children\":[").expect("the layer's children") + "\"children\":[".len();
         for levels in [100, 50_000] {
             let deep = format!("{}{}{},{}", &text[..at], open.repeat(levels), close.repeat(levels), &text[at..]);
-            let e = vectorcraft_engine::cmd::fileio::load("deep.vectorcraft", deep.as_bytes()).err().expect("refused").to_string();
+            let e = vectorcraft_engine::cmd::fileio::load("deep.free-vector", deep.as_bytes()).err().expect("refused").to_string();
             assert!(e.contains("nested too deep"), "{levels}: {e}");
         }
     });
@@ -6898,7 +6898,7 @@ fn symbols_document(count: usize, levels: usize, last: &str) -> Document {
 /// `doc` saved (as an older version, or a hostile file, could have) and opened again: within the
 /// caps (`kept`: as it was), drawn, exported and edited.
 fn symbols_survive(what: &str, doc: Document, kept: bool) {
-    let (back, warnings) = open_deep("symbols.vectorcraft", &vectorcraft_format::save_file(&doc)).expect("opens");
+    let (back, warnings) = open_deep("symbols.free-vector", &vectorcraft_format::save_file(&doc)).expect("opens");
     assert_eq!(!warnings.iter().any(|w| w.contains("symbol instances")), kept, "{what}: {warnings:?}");
     let mut s = vectorcraft_engine::Session::new();
     s.add_document(back, None);

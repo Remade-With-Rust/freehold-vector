@@ -193,7 +193,7 @@ fn presets_export_import_and_live_in_the_preferences() {
     let mut s = session();
     run(&mut s, "perspective.presets.save", json!({"name": "Street", "units": "inches", "gridline": 1, "distance": 8, "horizonHeight": 4}));
     let text = run(&mut s, "perspective.presets.export", json!({"names": ["Street", "[2P-High View]"]}))["data"].as_str().unwrap().to_string();
-    assert!(text.contains("vcperspective"));
+    assert!(text.contains("free-vector-perspective"));
     let mut t = session();
     let r = run(&mut t, "perspective.presets.import", json!({"data": text}));
     assert_eq!(r["imported"], json!(["Street", "2P-High View"]), "a built-in view comes in as a saved copy");
@@ -205,9 +205,9 @@ fn presets_export_import_and_live_in_the_preferences() {
     // Bad files are refused whole.
     for bad in [
         json!({"data": "{}"}),
-        json!({"data": "{\"format\": \"vcprintpresets\", \"presets\": []}"}),
-        json!({"data": "{\"format\": \"vcperspective\", \"presets\": [{\"name\": \"ok\"}, {\"name\": \"x\", \"angle\": 120}]}"}),
-        json!({"data": "{\"format\": \"vcperspective\", \"presets\": [{\"kind\": \"two\"}]}"}),
+        json!({"data": "{\"format\": \"free-vector-print-presets\", \"presets\": []}"}),
+        json!({"data": "{\"format\": \"free-vector-perspective\", \"presets\": [{\"name\": \"ok\"}, {\"name\": \"x\", \"angle\": 120}]}"}),
+        json!({"data": "{\"format\": \"free-vector-perspective\", \"presets\": [{\"kind\": \"two\"}]}"}),
         json!({"dataBase64": "%%%"}),
         json!({}),
     ] {

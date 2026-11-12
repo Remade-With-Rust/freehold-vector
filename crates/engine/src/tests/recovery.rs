@@ -29,7 +29,7 @@ fn session() -> (Session, Arc<MemoryStore>) {
 /// The copies in the store, without their areas.
 fn copies(store: &dyn RecoveryStore) -> Vec<String> {
     let mut v: Vec<String> =
-        store.list().unwrap().iter().filter_map(|n| n.strip_suffix(".vectorcraft")).map(|n| n.split_once('/').unwrap().1.to_string()).collect();
+        store.list().unwrap().iter().filter_map(|n| n.strip_suffix(".free-vector")).map(|n| n.split_once('/').unwrap().1.to_string()).collect();
     v.sort();
     v
 }
@@ -63,7 +63,7 @@ fn restored(r: serde_json::Value) -> usize {
 fn native_recovery_copies_leave_out_the_pdf() {
     let (mut s, store) = session();
     let r = s.execute("file.recovery.save", &json!({})).unwrap();
-    let file = format!("{}.vectorcraft", r["saved"][0]["file"].as_str().unwrap());
+    let file = format!("{}.free-vector", r["saved"][0]["file"].as_str().unwrap());
     let bytes = store.read(&file).unwrap();
     assert!(vectorcraft_format::pdf_content(&bytes).is_none());
     assert_eq!(vectorcraft_format::load(&bytes).unwrap().node_count(), s.doc().unwrap().doc.node_count());
@@ -74,10 +74,10 @@ fn restored_recovery_copies_keep_the_original_pdf_preference() {
     let dir = crate::tests_links::Folder::new("recovered-pdf-preference");
     for pdf in [false, true] {
         let (mut s, store) = session();
-        s.execute("file.saveAs", &json!({"path": dir.file(&format!("original-{pdf}.vectorcraft")), "pdfCompatible": pdf})).unwrap();
+        s.execute("file.saveAs", &json!({"path": dir.file(&format!("original-{pdf}.free-vector")), "pdfCompatible": pdf})).unwrap();
         s.execute("shape.ellipse", &json!({"x": 80, "y": 20, "width": 20, "height": 20})).unwrap();
         let copied = s.execute("file.recovery.save", &json!({})).unwrap();
-        let file = format!("{}.vectorcraft", copied["saved"][0]["file"].as_str().unwrap());
+        let file = format!("{}.free-vector", copied["saved"][0]["file"].as_str().unwrap());
         assert!(vectorcraft_format::pdf_content(&store.read(&file).unwrap()).is_none());
         drop(s);
         let mut s = relaunch(&store);
@@ -96,7 +96,7 @@ fn recovered_unsaved_documents_keep_inheriting_the_current_pdf_preference() {
     s.execute("file.recovery.save", &json!({})).unwrap();
     assert!(s.doc().unwrap().save_options.get("pdfCompatible").is_none());
     s.execute("file.new", &json!({"width": 10, "height": 10})).unwrap();
-    s.execute("file.saveAs", &json!({"path":dir.file("other.vectorcraft"),"pdfCompatible":false})).unwrap();
+    s.execute("file.saveAs", &json!({"path":dir.file("other.free-vector"),"pdfCompatible":false})).unwrap();
     assert!(s.execute("file.recovery.save", &json!({})).unwrap()["saved"].as_array().unwrap().is_empty());
     let latest_preferences = s.prefs.clone();
     drop(s);
@@ -119,8 +119,8 @@ fn recovery_save_writes_modified_documents_once() {
     assert_eq!(r["saved"].as_array().unwrap().len(), 1, "{r}");
     let area = s.recovery.own_area().unwrap().to_string();
     assert_eq!(r["saved"][0]["file"], format!("{area}/Untitled-1-1"));
-    assert_eq!(store.list().unwrap(), [format!("{area}/Untitled-1-1.json"), format!("{area}/Untitled-1-1.vectorcraft")]);
-    let doc = store.read(&format!("{area}/Untitled-1-1.vectorcraft")).unwrap();
+    assert_eq!(store.list().unwrap(), [format!("{area}/Untitled-1-1.free-vector"), format!("{area}/Untitled-1-1.json")]);
+    let doc = store.read(&format!("{area}/Untitled-1-1.free-vector")).unwrap();
     assert_eq!(vectorcraft_format::load(&doc).unwrap().node_count(), s.documents()[0].doc.node_count());
     // Unchanged since: nothing written again.
     let again = s.execute("file.recovery.save", &json!({})).unwrap();
@@ -413,21 +413,21 @@ fn folder_areas_are_locked_by_running_apps() {
     let mut a = app(true);
     a.execute("file.recovery.save", &json!({})).unwrap();
     let area = a.recovery.own_area().unwrap().to_string();
-    assert!(dir.join(&area).join(".lock").is_file() && dir.join(&area).join("Untitled-1-1.vectorcraft").is_file());
+    assert!(dir.join(&area).join(".lock").is_file() && dir.join(&area).join("Untitled-1-1.free-vector").is_file());
     // The lock file is held: another app (another handle) can't take it.
     let store = FolderStore::new(&dir);
     assert!(matches!(store.lock(&area), Ok(cmd::recovery::Lock::Busy)));
     let mut b = app(false);
     assert!(offered(&mut b).is_empty());
     assert!(b.execute("file.recovery.discard", &json!({})).unwrap()["discarded"].as_array().unwrap().is_empty());
-    assert!(dir.join(&area).join("Untitled-1-1.vectorcraft").is_file());
+    assert!(dir.join(&area).join("Untitled-1-1.free-vector").is_file());
     // A crashes (its handle closes): B offers its copy, and restoring it tidies A's folder away.
     drop(a);
     assert_eq!(offered(&mut b), ["Untitled-1"]);
     b.execute("file.recovery.restore", &json!({})).unwrap();
     assert!(!dir.join(&area).exists(), "the crashed app's folder is removed");
     let mine = b.recovery.own_area().unwrap().to_string();
-    assert!(dir.join(&mine).join("Untitled-1-1.vectorcraft").is_file());
+    assert!(dir.join(&mine).join("Untitled-1-1.free-vector").is_file());
     // An empty folder a crash left (no copies) is tidied by the next list.
     std::fs::create_dir_all(dir.join("123-1")).unwrap();
     std::fs::write(dir.join("123-1").join(".lock"), b"").unwrap();
@@ -453,7 +453,7 @@ fn the_folder_store_makes_owner_only_folders() {
     // A store folder that doesn't exist yet is made with the first copy, owner-only like its area.
     let new = base.join("new");
     let store = FolderStore::new(&new);
-    store.write("1-1/Untitled-1-1.vectorcraft", b"copy").unwrap();
+    store.write("1-1/Untitled-1-1.free-vector", b"copy").unwrap();
     assert_eq!(mode(&new), 0o700);
     assert_eq!(mode(&new.join("1-1")), 0o700);
     assert!(matches!(store.lock("1-2"), Ok(cmd::recovery::Lock::Held(_))));
@@ -462,7 +462,7 @@ fn the_folder_store_makes_owner_only_folders() {
     let picked = base.join("picked");
     std::fs::create_dir_all(&picked).unwrap();
     std::fs::set_permissions(&picked, std::fs::Permissions::from_mode(0o755)).unwrap();
-    FolderStore::new(&picked).write("2-1/Untitled-1-1.vectorcraft", b"copy").unwrap();
+    FolderStore::new(&picked).write("2-1/Untitled-1-1.free-vector", b"copy").unwrap();
     assert_eq!(mode(&picked), 0o755);
     assert_eq!(mode(&picked.join("2-1")), 0o700);
     let _ = std::fs::remove_dir_all(&base);
@@ -475,10 +475,10 @@ fn the_folder_store_reads_no_linked_entries() {
     let base = std::env::temp_dir().join(format!("vc-recovery-links-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
     let store = FolderStore::new(&base);
-    store.write("1-1/Untitled-1-1.vectorcraft", b"copy").unwrap();
+    store.write("1-1/Untitled-1-1.free-vector", b"copy").unwrap();
     std::fs::write(base.join("outside"), b"private").unwrap();
     std::os::unix::fs::symlink(base.join("outside"), base.join("1-1").join("img")).unwrap();
-    assert_eq!(store.read("1-1/Untitled-1-1.vectorcraft").unwrap(), b"copy");
+    assert_eq!(store.read("1-1/Untitled-1-1.free-vector").unwrap(), b"copy");
     assert!(store.read("1-1/img").is_err());
     let _ = std::fs::remove_dir_all(&base);
 }
@@ -487,7 +487,7 @@ fn the_folder_store_reads_no_linked_entries() {
 fn saving_reverting_or_closing_removes_the_copy() {
     let dir = std::env::temp_dir().join(format!("vc-recovery-save-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("doc.vectorcraft").to_string_lossy().to_string();
+    let path = dir.join("doc.free-vector").to_string_lossy().to_string();
     // Save to a file.
     let (mut s, store) = session();
     s.execute("file.recovery.save", &json!({})).unwrap();
@@ -516,7 +516,7 @@ fn saving_reverting_or_closing_removes_the_copy() {
     assert!(copies(store.as_ref()).is_empty());
     let st = s2.doc().unwrap();
     assert!(!st.recovered && !st.is_dirty());
-    assert_eq!(st.title(), "doc.vectorcraft");
+    assert_eq!(st.title(), "doc.free-vector");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -572,7 +572,7 @@ fn discard_deletes_copies_left_behind_only() {
     let r = s.execute("file.recovery.discard", &json!({})).unwrap();
     assert_eq!(r["discarded"], json!([format!("{crashed}/Untitled-1-1")]));
     let mine = s.recovery.own_area().unwrap();
-    assert_eq!(store.list().unwrap(), [format!("{mine}/Untitled-1-1.json"), format!("{mine}/Untitled-1-1.vectorcraft")]);
+    assert_eq!(store.list().unwrap(), [format!("{mine}/Untitled-1-1.free-vector"), format!("{mine}/Untitled-1-1.json")]);
 }
 
 #[test]
@@ -589,9 +589,9 @@ fn without_a_store_the_commands_say_where_to_set_one() {
     s.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 5, "height": 5})).unwrap();
     s.execute("file.recovery.save", &json!({})).unwrap();
     let area = dir.join(s.recovery.own_area().unwrap());
-    assert!(area.join("Untitled-1-1.vectorcraft").is_file() && area.join("Untitled-1-1.json").is_file());
+    assert!(area.join("Untitled-1-1.free-vector").is_file() && area.join("Untitled-1-1.json").is_file());
     s.execute("file.close", &json!({})).unwrap();
-    assert!(!area.join("Untitled-1-1.vectorcraft").exists());
+    assert!(!area.join("Untitled-1-1.free-vector").exists());
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -661,7 +661,7 @@ fn images_are_kept_apart_and_written_again_only_when_they_change() {
     assert_eq!(store.images_written().len(), 1);
     let area = s.recovery.own_area().unwrap().to_string();
     // The document entry doesn't hold the image.
-    let doc = store.read(&format!("{area}/Untitled-1-1.vectorcraft")).unwrap();
+    let doc = store.read(&format!("{area}/Untitled-1-1.free-vector")).unwrap();
     assert!(vectorcraft_format::load(&doc).unwrap().images.is_empty());
     // An edit that leaves the image alone: the copy is written again, its image isn't.
     s.execute("shape.rectangle", &json!({"x": 10, "y": 10, "width": 50, "height": 20})).unwrap();
@@ -728,7 +728,7 @@ fn copies_from_before_images_were_kept_apart_still_restore() {
     let d = vectorcraft_doc::Document::clone(&s.doc().unwrap().doc);
     let images = images_of(&s);
     drop(s);
-    store.write("1-1/Old-1.vectorcraft", &vectorcraft_format::save_file(&d)).unwrap();
+    store.write("1-1/Old-1.free-vector", &vectorcraft_format::save_file(&d)).unwrap();
     store.write("1-1/Old-1.json", br#"{"title": "Old", "format": "vectorcraft", "saved": 5}"#).unwrap();
     let mut s = relaunch(&store);
     assert_eq!(restored(s.execute("file.recovery.restore", &json!({})).unwrap()), 1);
@@ -755,7 +755,7 @@ impl RecoveryStore for DiesAfterDocument {
             return Err("the app is gone".into());
         }
         self.inner.write(name, bytes)?;
-        if name.ends_with(".vectorcraft") {
+        if name.ends_with(".free-vector") {
             self.dead.store(true, std::sync::atomic::Ordering::Relaxed);
         }
         Ok(())

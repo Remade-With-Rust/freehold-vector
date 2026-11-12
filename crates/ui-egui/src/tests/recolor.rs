@@ -326,7 +326,7 @@ fn the_tint_slider_sets_a_spot_rows_tint() {
     let mut app = app();
     app.run("swatch.new", json!({"name": "Ink", "color": {"c": 0, "m": 1, "y": 0, "k": 0}, "spot": true})).unwrap();
     let data = app.run("swatch.library.save", json!({"names": ["Ink"], "name": "Inks"})).unwrap()["data"].as_str().unwrap().to_string();
-    let lib = app.run("swatch.library.load", json!({"data": data, "name": "inks.vcswatches"})).unwrap()["library"].as_str().unwrap().to_string();
+    let lib = app.run("swatch.library.load", json!({"data": data, "name": "inks.free-vector-swatches"})).unwrap()["library"].as_str().unwrap().to_string();
     app.run("swatch.delete", json!({"names": ["Ink"]})).unwrap();
     art(&mut app, &["cmyk 0 100 0 0"]);
     let mut h = assign_harness(app, json!({"library": lib}));
@@ -433,7 +433,7 @@ fn library_of(app: &mut VectorcraftApp, swatches: &[Value]) -> String {
         app.run("swatch.new", s.clone()).unwrap();
     }
     let data = app.run("swatch.library.save", json!({"names": names, "name": "Lib"})).unwrap()["data"].as_str().unwrap().to_string();
-    let lib = app.run("swatch.library.load", json!({"data": data, "name": "lib.vcswatches"})).unwrap()["library"].as_str().unwrap().to_string();
+    let lib = app.run("swatch.library.load", json!({"data": data, "name": "lib.free-vector-swatches"})).unwrap()["library"].as_str().unwrap().to_string();
     app.run("swatch.delete", json!({"names": names})).unwrap();
     lib
 }

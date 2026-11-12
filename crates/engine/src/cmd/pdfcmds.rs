@@ -11,10 +11,12 @@ use super::fileio::pdf::{find_preset, resolve};
 use super::{CommandSpec, Result, Session, always, bad, bool_or, cmd, str_param};
 
 /// The `format` of a PDF presets file, also its extension.
-pub const PRESET_FORMAT: &str = "vcpdfpresets";
+pub const PRESET_FORMAT: &str = "free-vector-pdf-presets";
+/// The extension (and `format`) VectorCraft wrote. Still read; never written.
+pub const OLD_PRESET_FORMAT: &str = "vcpdfpresets";
 
 /// The extensions of PDF presets files (opening one imports it).
-pub const PRESET_EXTS: &[&str] = &[PRESET_FORMAT];
+pub const PRESET_EXTS: &[&str] = &[PRESET_FORMAT, OLD_PRESET_FORMAT];
 
 /// What `pdf.preset.export` writes and `pdf.preset.import` reads.
 #[derive(Serialize, Deserialize)]
@@ -37,7 +39,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "PDF Presets",
             [],
             None,
-            "{} → {presets: [{name, builtIn, supported (the writer produces its standard), description, settings (as document.pdfSettings)}]} the built-in presets (VectorCraft Default first), then the saved ones; any of these names works as `preset` wherever PDF options are taken",
+            "{} → {presets: [{name, builtIn, supported (the writer produces its standard), description, settings (as document.pdfSettings)}]} the built-in presets (Freehold Vector Default first), then the saved ones; any of these names works as `preset` wherever PDF options are taken",
             always,
             list
         ),
@@ -46,7 +48,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Save PDF Preset",
             [],
             None,
-            "{name?: (default: a new \"PDF Preset N\"), newName?: rename it, description?, preset?: the preset to start from (default: the saved preset `name`, else VectorCraft Default), …options of document.exportPdf} create or change a saved preset (built-in presets are read-only; passwords are never stored) → {name, created, settings}. A key PDF doesn't take, and an unknown key inside one of the option objects, are refused",
+            "{name?: (default: a new \"PDF Preset N\"), newName?: rename it, description?, preset?: the preset to start from (default: the saved preset `name`, else Freehold Vector Default), …options of document.exportPdf} create or change a saved preset (built-in presets are read-only; passwords are never stored) → {name, created, settings}. A key PDF doesn't take, and an unknown key inside one of the option objects, are refused",
             always,
             save
         ),
@@ -56,7 +58,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Export PDF Presets",
             [],
             None,
-            "{names?: [preset names, built-in ones too] (default: every saved preset), path?} write the presets as a .vcpdfpresets file (JSON) → {path, count}; without path → {data: the file's text, count}",
+            "{names?: [preset names, built-in ones too] (default: every saved preset), path?} write the presets as a .free-vector-pdf-presets file (JSON) → {path, count}; without path → {data: the file's text, count}",
             always,
             export
         ),
@@ -65,7 +67,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Import PDF Presets",
             [],
             None,
-            "{path? | data?: file text | dataBase64?, replace?: false (replace saved presets of the same names; else imported ones whose name is taken get a number)} add the presets of a .vcpdfpresets file (as pdf.preset.export writes) to the saved ones → {imported: [names]}",
+            "{path? | data?: file text | dataBase64?, replace?: false (replace saved presets of the same names; else imported ones whose name is taken get a number)} add the presets of a .free-vector-pdf-presets file (as pdf.preset.export writes) to the saved ones → {imported: [names]}",
             always,
             import
         ),
@@ -189,7 +191,7 @@ fn import(s: &mut Session, p: &Value) -> Result<Value> {
         _ => return Err(bad(C, "give `path`, `data` or `dataBase64`")),
     };
     let file: PresetFile = serde_json::from_slice(&bytes).map_err(|e| bad(C, format!("not a PDF presets file: {e}")))?;
-    if file.format != PRESET_FORMAT {
+    if file.format != PRESET_FORMAT && file.format != OLD_PRESET_FORMAT {
         return Err(bad(C, format!("not a PDF presets file (format `{}`)", file.format)));
     }
     // Values a hand-edited file may carry are refused as the export options refuse them.

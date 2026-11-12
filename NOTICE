@@ -3,9 +3,7 @@ Copyright (c) 2026 ArtCraft Team and the VectorCraft contributors.
 Licensed under the MIT License or the Apache License, Version 2.0, at your option
 (LICENSE-MIT, LICENSE-APACHE).
 
-The ArtCraft name, wordmark and logos in docs/brand/ are trademarks of the ArtCraft Team. They are
-not open source and are not covered by the license above; their terms are in
-docs/brand/LICENSE-brand.txt.
+Freehold Vector is based on VectorCraft by the ArtCraft team. MIT OR Apache-2.0. The ArtCraft name, wordmark and logos, which are trademarks of the ArtCraft Team, were removed from this build.
 
 Third-party material
 
@@ -24,7 +22,7 @@ Rust dependencies (vello_cpu, kurbo, peniko, skrifa, harfrust, usvg, egui, efram
 fetched through crates.io under their own permissive licenses (mostly MIT and/or Apache-2.0; also
 BSD, ISC, Zlib, BSL-1.0 and Unicode-3.0).
 
-linesweeper 0.5.0 (MIT OR Apache-2.0) is fetched from https://github.com/storytold/craft-libs at
+linesweeper 0.5.0 (MIT OR Apache-2.0) is the crates.io package. Upstream fetched the same files from craft-libs at
 revision 481f66d287b2a06845f3667a19daf35f0fe958ed. The copy in craft-libs' vendor/linesweeper is
 the crates.io package with no file changed, and it keeps the package's LICENSE-MIT and
 LICENSE-APACHE.

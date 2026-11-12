@@ -167,7 +167,7 @@ fn rich_document_roundtrips() {
     let bytes = save(&d, true);
     assert!(sniff(&bytes));
     let v: Value = serde_json::from_slice(&bytes).unwrap();
-    assert_eq!(v["format"], "vectorcraft");
+    assert_eq!(v["format"], "freehold-vector");
     assert_eq!(v["version"], vectorcraft_format::VERSION);
 }
 

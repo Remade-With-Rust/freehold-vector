@@ -36,8 +36,8 @@ fn an_inverted_unclipped_mask_round_trips() {
     {
         let s = export(&masked(clip, invert), &ExportOptions::default());
         match attr {
-            Some(a) => assert!(s.contains(&format!("data-vectorcraft-mask=\"{a}\"")), "{s}"),
-            None => assert!(!s.contains("data-vectorcraft-mask"), "{s}"),
+            Some(a) => assert!(s.contains(&format!("data-freehold-vector-mask=\"{a}\"")), "{s}"),
+            None => assert!(!s.contains("data-freehold-vector-mask"), "{s}"),
         }
         let (back, warnings) = import_with_report(&s).unwrap();
         assert!(warnings.is_empty(), "{warnings:?}");
@@ -124,4 +124,16 @@ fn an_alpha_mask_uses_its_art_alpha_not_its_luminance() {
         }
         assert!(warnings.is_empty(), "{warnings:?}");
     }
+}
+
+/// The attribute the old app wrote its mask options in is still read (Freehold). Spelled in pieces
+/// so the brand layer can't rename it here.
+#[test]
+fn the_old_mask_attribute_is_still_read() {
+    let old = concat!("data-", "vector", "craft-mask");
+    let s = export(&masked(false, true), &ExportOptions::default()).replace("data-freehold-vector-mask", old);
+    assert!(s.contains(old), "{s}");
+    let (back, _) = import_with_report(&s).unwrap();
+    let [m] = &masks(&back)[..] else { panic!("one masked object: {s}") };
+    assert_eq!((m.clip, m.invert), (false, true), "the old attribute's options: {s}");
 }

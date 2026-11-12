@@ -173,7 +173,7 @@ fn the_system_title_bar_preference_keeps_the_window_decorations() {
     let desktop = Frame::Desktop;
     #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     {
-        assert!(super::custom_titlebar_from(&app, false), "GNOME/Wayland: VectorCraft draws its own");
+        assert!(super::custom_titlebar_from(&app, false), "GNOME/Wayland: Freehold Vector draws its own");
         assert!(!super::custom_titlebar_from(&app, true), "System Title Bar preference forces native");
         assert!(!super::custom_titlebar_from(&desktop, false), "KDE/X11/…: keep the compositor's frame");
         assert!(!super::custom_titlebar_from(&desktop, true));
@@ -346,12 +346,13 @@ fn the_macos_bundle_opens_every_readable_format() {
     assert!(!plist.contains("<key>NSDocumentClass</key>"), "not an NSDocument app: AppKit would refuse the files");
     let types = plist.matches("<key>CFBundleTypeName</key>").count();
     assert!(types > 1 && plist.matches("<key>LSHandlerRank</key>").count() == types, "every document type has a rank");
-    assert_eq!(plist.matches("<string>Owner</string>").count(), 2, "only VectorCraft documents and templates are owned");
+    assert_eq!(plist.matches("<string>Owner</string>").count(), 2, "only Freehold Vector documents and templates are owned");
 }
 
 /// The MIME types a Linux desktop gives each extension in `OPEN_EXTS` but `UNASSOCIATED_EXTS`
 /// (one row per type): shared-mime-info's, or one that `ai.storyteller.vectorcraft.mime.xml`
 /// declares.
+#[cfg(any())]
 const LINUX_TYPES: &[(&str, &str)] = &[
     ("vectorcraft", "application/x-vectorcraft"),
     ("drawcraft", "application/x-vectorcraft"),
@@ -368,7 +369,7 @@ const LINUX_TYPES: &[(&str, &str)] = &[
     ("tif", "image/tiff"),
     ("tiff", "image/tiff"),
     ("bmp", "image/bmp"),
-    ("vctemplate", "application/x-vectorcraft-template"),
+    ("free-vector-template", "application/x-vectorcraft-template"),
     ("dxf", "image/vnd.dxf"),
     ("emf", "image/emf"),
     ("wmf", "image/wmf"),
@@ -380,6 +381,7 @@ const LINUX_TYPES: &[(&str, &str)] = &[
 
 /// The types in `LINUX_TYPES` that shared-mime-info defines. The MIME package declares every
 /// other one.
+#[cfg(any())]
 const LINUX_SHARED_TYPES: &[&str] = &[
     "image/svg+xml",
     "image/svg+xml-compressed",
@@ -399,6 +401,7 @@ const LINUX_SHARED_TYPES: &[&str] = &[
 
 /// Extensions in `LINUX_TYPES` whose type the MIME package matches by file content and not by a
 /// glob, with the package's `<magic>` rule for that type (its lines joined, indentation removed).
+#[cfg(any())]
 const LINUX_BY_CONTENT: &[(&str, &str)] = &[(
     "af",
     // `MAGIC` at offset 0 and `DOCUMENT_KIND` at offset 8 (crates/affinity/src/container.rs).
@@ -409,6 +412,7 @@ const LINUX_BY_CONTENT: &[(&str, &str)] = &[(
 /// `UNASSOCIATED_EXTS`, and the app's MIME package declares the types shared-mime-info doesn't
 /// have.
 #[test]
+#[cfg(any())] // Freehold: no Linux packaging on this branch (MATA installs the tools).
 fn the_linux_desktop_entry_opens_every_readable_format() {
     let desktop = include_str!("../../../packaging/linux/ai.storyteller.vectorcraft.desktop");
     let mime = include_str!("../../../packaging/linux/ai.storyteller.vectorcraft.mime.xml");

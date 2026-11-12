@@ -315,7 +315,7 @@ impl Session {
     /// the rest of the session ([`Session::plugin_approver`]).
     pub fn load_stored_plugins(&mut self) {
         let Some(dir) = self.plugin_dir.clone() else { return };
-        if safe_mode::active() {
+        if safe_mode::active() || !vectorcraft_plugins::hosting::allowed() {
             return;
         }
         let grants = self.counted_grants(&dir);

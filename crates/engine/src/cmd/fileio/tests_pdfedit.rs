@@ -64,7 +64,7 @@ fn pages_changed_elsewhere_open_as_artwork_with_a_warning() {
     assert_eq!((&r["warnings"][0], &r["restored"]), (&json!(load::EDITING_STALE), &json!(false)), "{r}");
     assert!(s.doc().unwrap().doc.symbols.is_empty(), "plain import: no symbols");
     // Editing data that isn't a native document can't be read.
-    let damaged = patched(&pdf, b"{\"format\":\"vectorcraft\"", b"{\"format\":\"vectorcrafX\"");
+    let damaged = patched(&pdf, b"{\"format\":\"freehold-vector\"", b"{\"format\":\"freehold-vectoX\"");
     let r = open(&mut s, "damaged.pdf", &damaged);
     assert_eq!(r["warnings"][0], load::EDITING_DAMAGED, "{r}");
 }
@@ -72,7 +72,7 @@ fn pages_changed_elsewhere_open_as_artwork_with_a_warning() {
 /// `pdf` with its editing file's description rewritten by another app in UTF-16BE with a byte
 /// order mark: "hash " and the hash it held, padded with spaces to its length.
 fn utf16_described(pdf: &[u8]) -> Vec<u8> {
-    let from = b"(VectorCraft editing data; page hash ";
+    let from = b"(Freehold Vector editing data; page hash ";
     let at = pdf.windows(from.len()).position(|w| w == from).unwrap_or_else(|| panic!("no description"));
     let (hash, len) = (&pdf[at + from.len()..at + from.len() + 16], from.len() + 17);
     let mut desc = b"(\xFE\xFF".to_vec();
@@ -235,11 +235,11 @@ fn save_as_template_writes_an_ait_that_new_from_template_opens_untitled() {
 fn save_as_template_names_its_file_after_the_template_format() {
     let mut s = rich();
     for (name, format, saved) in [
-        ("card.png", None, "card.vctemplate"),
-        ("card.vectorcraft", None, "card.vctemplate"),
-        ("card.ait", Some("template"), "card.vctemplate"),
+        ("card.png", None, "card.free-vector-template"),
+        ("card.free-vector", None, "card.free-vector-template"),
+        ("card.ait", Some("template"), "card.free-vector-template"),
         ("card.pdf", Some("ait"), "card.ait"),
-        ("card v1.2", None, "card v1.2.vctemplate"),
+        ("card v1.2", None, "card v1.2.free-vector-template"),
     ] {
         let (typed, want) = (tmp(&format!("named/{name}")), tmp(&format!("named/{saved}")));
         let _ = std::fs::create_dir_all(std::path::Path::new(&typed).parent().unwrap());
@@ -323,7 +323,7 @@ fn standards_and_screens_leave_the_editing_data_out() {
 fn save_dialogs_offer_every_format_save_writes() {
     let labels = |name: &str| save_filters(name).into_iter().map(|(l, _)| l).collect::<Vec<_>>();
     assert_eq!(labels("a.ai")[0], "PDF-compatible .ai");
-    assert_eq!(labels("a.vectorcraft").len(), SAVE_FORMATS.len());
+    assert_eq!(labels("a.free-vector").len(), SAVE_FORMATS.len());
     assert_eq!(labels("a.svg")[0], "SVG");
     assert!(labels("a.png").is_empty() && labels("noext").is_empty(), "exports pick their own name");
     assert_eq!(save_format(Some("ai"), None).unwrap().id, "ai");

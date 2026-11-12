@@ -1595,3 +1595,16 @@ fn colr_glyphs_of_outlined_type_are_vector_art() {
     assert!(rasters(&text).is_empty(), "no images: {text}");
     assert!(text.contains("1 0 0 Xa"), "the red layer: {text}");
 }
+
+/// A legacy `.ai` that names the old app's procedure set is still read as one of ours, as its
+/// program (Freehold). The old name is spelled in pieces so the brand layer can't rename it here.
+#[test]
+fn the_old_procedure_set_is_still_read_as_ours() {
+    let text = String::from_utf8(write(&sample()).bytes).unwrap();
+    let read = |t: &str| format!("{:?}", crate::import(t.as_bytes()).unwrap().document.layers);
+    let old = text.replace(PROCSET, concat!("Vector", "Craft_Legacy 1 0"));
+    let other = text.replace(PROCSET, "Other_Legacy 1 0");
+    assert!(old != text && other != text);
+    assert_eq!(read(&old), read(&text), "a file naming the old procedure set reads as ours");
+    assert_ne!(read(&other), read(&text), "another procedure set is read by printing it");
+}

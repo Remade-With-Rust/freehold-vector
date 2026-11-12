@@ -370,7 +370,7 @@ fn reopen_with_ppi(s: &mut Session, ppi: f64) {
     let mut d = (*s.doc().unwrap().doc).clone();
     d.raster_effects_ppi = ppi;
     let data = vectorcraft_format::base64_encode(&vectorcraft_format::save_file(&d));
-    s.execute("document.open", &json!({"name": "ppi.vectorcraft", "dataBase64": data})).unwrap();
+    s.execute("document.open", &json!({"name": "ppi.free-vector", "dataBase64": data})).unwrap();
 }
 
 #[test]

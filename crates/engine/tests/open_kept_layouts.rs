@@ -88,7 +88,7 @@ fn documents() -> Vec<(&'static str, Vec<u8>)> {
 
 /// The session `bytes` opened in, as `document.open` reads a file and then opens it.
 fn open(bytes: &[u8]) -> Session {
-    let name = "layouts.vectorcraft";
+    let name = "layouts.free-vector";
     let mut s = Session::new();
     let read = fileio::read_for_open(name, bytes, Some(name.into()), &Value::Null, false, false).unwrap();
     fileio::open_read(&mut s, read).unwrap();

@@ -293,7 +293,7 @@ mod tests {
     fn missing_links_from_this_folder_relinks_the_others_found_there() {
         let (mut app, dir) = setup("missing", &["a.png", "b.png"]);
         let (a, b) = (place(&mut app, &dir.join("a.png")), place(&mut app, &dir.join("b.png")));
-        let doc = dir.join("doc.vectorcraft").to_string_lossy().into_owned();
+        let doc = dir.join("doc.free-vector").to_string_lossy().into_owned();
         app.run("document.save", json!({"path": doc})).unwrap();
         for n in ["a.png", "b.png"] {
             std::fs::remove_file(dir.join(n)).unwrap();

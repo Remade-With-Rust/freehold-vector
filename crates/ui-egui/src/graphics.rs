@@ -27,7 +27,7 @@ impl GraphicsLoss {
     /// second report before then adds nothing.
     pub fn report(&self, ctx: &egui::Context, why: impl Into<String>) {
         let why = why.into();
-        log::error!("vectorcraft: the graphics device was lost: {why}");
+        log::error!("freehold-vector: the graphics device was lost: {why}");
         self.0.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert(why);
         ctx.request_repaint();
     }
@@ -95,7 +95,7 @@ impl VectorcraftApp {
     /// every modified document has an up-to-date copy (none modified counts).
     pub fn graphics_lost(&mut self, why: &str) -> bool {
         if let Err(e) = self.session.execute("file.recovery.save", &serde_json::json!({})) {
-            log::warn!("vectorcraft: no recovery copies after losing the graphics ({why}): {e}");
+            log::warn!("freehold-vector: no recovery copies after losing the graphics ({why}): {e}");
         }
         self.session.documents().iter().filter(|st| st.is_dirty()).all(|st| st.recovery.as_ref().is_some_and(|c| st.same_content(&c.doc)))
     }
@@ -110,7 +110,7 @@ impl VectorcraftApp {
             return;
         }
         if self.context != 0 {
-            log::info!("vectorcraft: new graphics context: uploading the UI again");
+            log::info!("freehold-vector: new graphics context: uploading the UI again");
             forget_textures();
             // The IME tracker's pass numbers are per context. A new context starts at pass 0; only
             // an explicit teardown guarantees it cannot look continuous with the old context's
@@ -236,7 +236,7 @@ mod tests {
         app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 20})).unwrap();
         app.session.prefs.autosave_recovery = false;
         assert!(app.graphics_lost("test"), "copied even with Data Recovery off");
-        assert_eq!(store.list().unwrap().iter().filter(|n| n.ends_with(".vectorcraft")).count(), 1);
+        assert_eq!(store.list().unwrap().iter().filter(|n| n.ends_with(".free-vector")).count(), 1);
         // Without a store the work isn't safe.
         assert!(!self::app().graphics_lost("test"));
     }

@@ -97,7 +97,7 @@ fn native_io(doc: &Document) -> Result<(), String> {
             if compressed != preview || vectorcraft_format::preview(&bytes).is_some() != preview {
                 return Err("native save did not apply the requested preview/compression options".into());
             }
-            let args = json!({"name":"perf.vectorcraft","dataBase64":data});
+            let args = json!({"name":"perf.free-vector","dataBase64":data});
             let mut opened = vectorcraft_engine::Session::new();
             let start = Instant::now();
             opened.execute("document.open", &args).map_err(|e| e.to_string())?;
@@ -484,7 +484,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let (load, label) = (load_average(), "load average");
     #[cfg(windows)]
     let (load, label) = (busy_cores(cores), "cores busy");
-    outln!("VectorCraft performance budgets — {n} paths, {cores} cores, {label} {}", load.map_or("?".into(), |l| format!("{l:.1}")));
+    outln!("Freehold Vector performance budgets — {n} paths, {cores} cores, {label} {}", load.map_or("?".into(), |l| format!("{l:.1}")));
     let noisy = load.is_some_and(|l| l > cores as f64 * 0.75);
     if noisy {
         outln!("WARNING: the machine is busy; wall-clock timings below are not trustworthy.");
@@ -537,14 +537,14 @@ pub fn run(args: &[String]) -> Result<(), String> {
     rows.push(("hit test (per click)", hits, 2.0));
 
     let mut bytes = vec![];
-    rows.push(("save .vectorcraft", median_ms(3, || bytes = vectorcraft_format::save_file(&doc)), 300.0));
+    rows.push(("save .free-vector", median_ms(3, || bytes = vectorcraft_format::save_file(&doc)), 300.0));
     let mut failed = None;
     let open = median_ms(3, || {
         if let Err(e) = vectorcraft_format::load(&bytes) {
-            failed = Some(format!("open .vectorcraft: {e}"));
+            failed = Some(format!("open .free-vector: {e}"));
         }
     });
-    rows.push(("open .vectorcraft", open, 300.0));
+    rows.push(("open .free-vector", open, 300.0));
     let svg_opts = vectorcraft_svg::ExportOptions::default();
     rows.push(("export SVG", median_ms(3, || drop(vectorcraft_svg::export(&doc, &svg_opts))), 500.0));
 
@@ -664,7 +664,7 @@ mod tests {
     /// also has a `VmRSS` line.
     #[test]
     fn vm_hwm_is_the_peak_resident_set_size() {
-        let status = "Name:\tvectorcraft-cli\nVmPeak:\t 2097152 kB\nVmSize:\t 1572864 kB\nVmHWM:\t  819200 kB\nVmRSS:\t  204800 kB\n";
+        let status = "Name:\tfreehold-vector-cli\nVmPeak:\t 2097152 kB\nVmSize:\t 1572864 kB\nVmHWM:\t  819200 kB\nVmRSS:\t  204800 kB\n";
         assert_eq!(vm_hwm_mb(status), Some(800.0));
         // A text without a `VmHWM` line gives no peak.
         assert_eq!(vm_hwm_mb("Name:\tkthreadd\nState:\tS (sleeping)\n"), None);

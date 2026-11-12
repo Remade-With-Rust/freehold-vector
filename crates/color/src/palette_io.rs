@@ -30,7 +30,7 @@ impl PaletteFormat {
     /// The format's id, which is also its extension.
     pub fn id(self) -> &'static str {
         match self {
-            PaletteFormat::Native => "vcswatches",
+            PaletteFormat::Native => "free-vector-swatches",
             PaletteFormat::Gpl => "gpl",
             PaletteFormat::Ase => "ase",
             PaletteFormat::Css => "css",
@@ -38,7 +38,7 @@ impl PaletteFormat {
     }
     pub fn label(self) -> &'static str {
         match self {
-            PaletteFormat::Native => "VectorCraft Swatches (.vcswatches)",
+            PaletteFormat::Native => "Freehold Vector Swatches (.free-vector-swatches)",
             PaletteFormat::Gpl => "GPL Palette (.gpl)",
             PaletteFormat::Ase => "Swatch Exchange (.ase)",
             PaletteFormat::Css => "CSS Custom Properties (.css)",
@@ -47,6 +47,8 @@ impl PaletteFormat {
     /// The format with id or extension `s` (any case, leading dot allowed).
     pub fn parse(s: &str) -> Option<Self> {
         let s = s.trim_start_matches('.').to_ascii_lowercase();
+        // VectorCraft's extension names the same format (Freehold).
+        let s = if s == OLD_NATIVE_FORMAT { NATIVE_FORMAT.to_string() } else { s };
         Self::ALL.into_iter().find(|f| f.id() == s)
     }
     /// Can libraries be read back from this format?
@@ -81,7 +83,9 @@ struct NativeFile {
     library: SwatchLibrary,
 }
 
-const NATIVE_FORMAT: &str = "vcswatches";
+const NATIVE_FORMAT: &str = "free-vector-swatches";
+/// The extension (and `format`) VectorCraft wrote. Still read; never written.
+pub const OLD_NATIVE_FORMAT: &str = "vcswatches";
 const GPL_HEADER: &str = "GIMP Palette";
 const GPL_GROUP: &str = "# Group:";
 const ASE_SIGNATURE: &[u8] = b"ASEF";
@@ -241,7 +245,7 @@ fn write_ase(lib: &SwatchLibrary) -> Result<Vec<u8>, String> {
     let entries = solid(&lib.swatches) + lib.groups.iter().map(|g| 1 + solid(&g.swatches)).sum::<usize>();
     if entries > ASE_MAX_ENTRIES {
         return Err(format!(
-            "VectorCraft reads at most {ASE_MAX_ENTRIES} colors and groups from a swatch exchange file, and this library has {entries}"
+            "Freehold Vector reads at most {ASE_MAX_ENTRIES} colors and groups from a swatch exchange file, and this library has {entries}"
         ));
     }
     let mut body = vec![];
@@ -330,7 +334,7 @@ pub fn read(text: &str, name: &str) -> Result<SwatchLibrary, String> {
     }
     if text.starts_with('{') {
         let f: NativeFile = serde_json::from_str(text).map_err(|e| format!("not a swatch library: {e}"))?;
-        if f.format != NATIVE_FORMAT {
+        if f.format != NATIVE_FORMAT && f.format != OLD_NATIVE_FORMAT {
             return Err(format!("not a swatch library (format `{}`)", f.format));
         }
         let mut lib = f.library;
@@ -339,13 +343,13 @@ pub fn read(text: &str, name: &str) -> Result<SwatchLibrary, String> {
         }
         return Ok(lib);
     }
-    Err("not a swatch library (.vcswatches or .gpl)".into())
+    Err("not a swatch library (.free-vector-swatches or .gpl)".into())
 }
 
 /// Is `text` a library [`read`] understands?
 pub fn sniff(text: &str) -> bool {
     let t = text.trim_start_matches('\u{feff}').trim_start();
-    t.starts_with(GPL_HEADER) || (t.starts_with('{') && t.contains(NATIVE_FORMAT))
+    t.starts_with(GPL_HEADER) || (t.starts_with('{') && (t.contains(NATIVE_FORMAT) || t.contains(OLD_NATIVE_FORMAT)))
 }
 
 /// Read the bytes of a library file: a swatch exchange `.ase` file, else a `.vcswatches` or

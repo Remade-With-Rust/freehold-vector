@@ -25,7 +25,9 @@ pub const SAVE_SET: &str = "ui.actionSet.save";
 pub const LOAD_SET: &str = "ui.actionSet.load";
 
 /// The extension of an action set file ([`write_set`]).
-pub const ACTIONS_EXT: &str = "vcactions";
+pub const ACTIONS_EXT: &str = "free-vector-actions";
+/// The extension (and `format`) VectorCraft wrote. Still read; never written.
+pub const OLD_ACTIONS_EXT: &str = "vcactions";
 
 /// The largest action set file [`read_set`] reads.
 pub(super) const MAX_SET_FILE: usize = 8 << 20;
@@ -120,11 +122,11 @@ pub fn read_set(text: &str, name: &str) -> Result<ActionSet, String> {
         return Err("the action set file is larger than 8 MiB".into());
     }
     let f: SetFile = serde_json::from_str(text.trim_start_matches('\u{feff}')).map_err(|e| format!("not an action set file ({e})"))?;
-    if f.format != ACTIONS_EXT {
+    if f.format != ACTIONS_EXT && f.format != OLD_ACTIONS_EXT {
         return Err("not an action set file".into());
     }
     if !matches!(f.version, 1..=3) {
-        return Err("the action set file needs a later version of VectorCraft".into());
+        return Err("the action set file needs a later version of Freehold Vector".into());
     }
     if f.actions.len() > MAX_SET_ACTIONS {
         return Err("the action set file holds more than 1,000 actions".into());
@@ -375,7 +377,7 @@ pub fn load_set(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
             let path = match p.get("path").and_then(Value::as_str) {
                 Some(path) => path.to_string(),
                 None => {
-                    let exts = [&[ACTIONS_EXT], vectorcraft_engine::cmd::actionset::EXTS].concat();
+                    let exts = [&[ACTIONS_EXT, OLD_ACTIONS_EXT], vectorcraft_engine::cmd::actionset::EXTS].concat();
                     let pick = crate::FilePick { filters: vec![crate::FilePick::filter("Action sets", &exts)], ..Default::default() };
                     crate::picks::open(app, &pick).ok_or("cancelled")?
                 }
@@ -401,4 +403,18 @@ pub fn load_set(app: &mut VectorcraftApp, p: &Value) -> Result<Value, String> {
     let (name, actions) = (set.name.clone(), set.actions.len());
     app.ui.action_sets.push(set);
     Ok(json!({ "set": app.ui.action_sets.len() - 1, "name": name, "actions": actions }))
+}
+
+#[cfg(test)]
+mod freehold_old_names {
+    /// An action set file the old app wrote (its `format` name) still reads; another kind doesn't
+    /// (Freehold). The old name is spelled in pieces so the brand layer can't rename it here.
+    #[test]
+    fn the_old_action_set_format_still_reads() {
+        let text = super::write_set(&super::ActionSet::new("Set", vec![]));
+        assert!(text.contains("\"free-vector-actions\""), "{text}");
+        let old = text.replace("\"free-vector-actions\"", concat!("\"vc", "actions\""));
+        assert!(super::read_set(&old, "x").is_ok(), "the old app's action set must still read");
+        assert!(super::read_set(&text.replace("\"free-vector-actions\"", "\"other\""), "x").is_err());
+    }
 }

@@ -3,7 +3,7 @@ name = "vectorcraft-tools"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "VectorCraft tool state machines: pointer events in, commands and overlays out"
+description = "Freehold Vector tool state machines: pointer events in, commands and overlays out"
 
 [lints]
 workspace = true

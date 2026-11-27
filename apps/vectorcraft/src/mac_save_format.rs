@@ -221,7 +221,7 @@ mod tests {
     use super::*;
 
     fn filters() -> Vec<Filter> {
-        FilePick::filters([("VectorCraft", &["vectorcraft"][..]), ("SVG", &["svg"]), ("PDF", &["pdf"])])
+        FilePick::filters([("Freehold Vector", &["free-vector"][..]), ("SVG", &["svg"]), ("PDF", &["pdf"])])
     }
 
     /// Save, Save As and Save a Copy list every save format with the default first; a panel with one
@@ -248,7 +248,7 @@ mod tests {
     #[test]
     fn choosing_a_format_changes_the_extension_and_keeps_the_name() {
         for (name, expected) in [
-            ("図面 1.vectorcraft", "図面 1.svg"),
+            ("図面 1.free-vector", "図面 1.svg"),
             ("a.PDF", "a.svg"),
             ("art", "art.svg"),
             ("art.v2", "art.v2.svg"),
@@ -286,7 +286,7 @@ mod tests {
     fn each_menu_entry_names_a_file_the_save_command_writes_in_that_format() {
         let filters = menu_formats(&FilePick::filters(fileio::save_filters("vectorcraft")));
         for (label, extensions) in &filters {
-            let name = filename("Untitled-1.vectorcraft", &extensions[0], &filters);
+            let name = filename("Untitled-1.free-vector", &extensions[0], &filters);
             assert_eq!(fileio::format_for_name(&name).map(|f| f.label), Some(label.as_str()), "{name}");
         }
     }

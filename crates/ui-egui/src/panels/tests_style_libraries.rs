@@ -153,8 +153,8 @@ fn save_dialog_writes_user_libraries_that_the_window_menu_lists() {
     assert!(app.ui.dialog.is_none());
     assert_eq!(user_items(&app), [("Warm".to_string(), "window.userGraphicStyleLibrary1".to_string())]);
     app.run("window.userGraphicStyleLibrary1", json!({})).unwrap();
-    assert_eq!(last_open(&app.ui).map(|p| p.id.as_str()), Some("user/Warm.vcstyles"));
-    let (name, lib) = GraphicStyleLibraries::get(&app, "user/Warm.vcstyles").unwrap();
+    assert_eq!(last_open(&app.ui).map(|p| p.id.as_str()), Some("user/Warm.free-vector-styles"));
+    let (name, lib) = GraphicStyleLibraries::get(&app, "user/Warm.free-vector-styles").unwrap();
     assert_eq!((name.as_str(), lib.len()), ("Warm", 1), "only the selected style");
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -176,9 +176,9 @@ fn saving_to_a_file_and_opening_a_vcstyles_file() {
     assert!(!app.ui.dialog.as_ref().unwrap().bool("__user"), "no user folder: a file");
     crate::dialogs::confirm(&mut app).unwrap();
     let (path, bytes) = written.borrow()[0].clone();
-    assert!(path.ends_with(".vcstyles"), "{path}");
+    assert!(path.ends_with(".free-vector-styles"), "{path}");
     // Opening it opens it in the library panel, not as a document.
-    crate::io::open_bytes(&mut app, "Saved.vcstyles", &bytes, None).unwrap();
+    crate::io::open_bytes(&mut app, "Saved.free-vector-styles", &bytes, None).unwrap();
     let open = last_open(&app.ui).cloned().unwrap();
     assert_eq!(open.kind, GraphicStyleLibraries::KIND);
     assert_eq!(app.session.documents().len(), 1);

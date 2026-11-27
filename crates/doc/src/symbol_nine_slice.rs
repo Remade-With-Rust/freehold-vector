@@ -1297,7 +1297,7 @@ mod tests {
         one_piece(&d, &inline);
         // A placed document.
         let doc = PlacedDocument {
-            link: crate::LinkInfo::new("/art/logo.vectorcraft"),
+            link: crate::LinkInfo::new("/art/logo.free-vector"),
             key: "k".into(),
             bounding: false,
             page_box: crate::PageBox::Crop,

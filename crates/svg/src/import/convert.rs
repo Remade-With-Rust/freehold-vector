@@ -67,7 +67,7 @@ pub(super) fn gradient_stops(g: &usvg::BaseGradient, marks: Option<&[Option<f32>
 /// The options [`crate::export::MASK_FLAGS`] records on exported `<mask>` elements, by mask id:
 /// (clip, invert).
 pub(super) fn mask_flags(xml: &roxmltree::Document) -> HashMap<String, (bool, bool)> {
-    let attr = crate::export::MASK_FLAGS;
+    let attr = if xml.input_text().contains(crate::export::MASK_FLAGS) { crate::export::MASK_FLAGS } else { crate::export::OLD_MASK_FLAGS };
     if !xml.input_text().contains(attr) {
         return HashMap::new();
     }

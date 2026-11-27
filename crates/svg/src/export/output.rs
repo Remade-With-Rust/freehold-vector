@@ -385,7 +385,7 @@ impl Writer<'_> {
             line(
                 2,
                 &format!(
-                    "<vectorcraft:document xmlns:vectorcraft=\"{EDITING_NS}\" hash=\"{hash}\"><![CDATA[{}]]></vectorcraft:document>",
+                    "<freehold-vector:document xmlns:freehold-vector=\"{EDITING_NS}\" hash=\"{hash}\"><![CDATA[{}]]></freehold-vector:document>",
                     base64_encode(bytes)
                 ),
             );

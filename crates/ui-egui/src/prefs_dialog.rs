@@ -438,6 +438,10 @@ fn category_fields(ui: &mut egui::Ui, app: &mut VectorcraftApp, d: &mut Dialog, 
     let mut section = "";
     let mut first = true;
     let specs: Vec<_> = PREF_SPECS.iter().filter(|s| s.category == cat).collect();
+    // Freehold: plug-ins stay off until a person turns them on here (FH-21).
+    if cat == "Plug-ins & Scratch Disks" {
+        freehold_plugins_row(ui, app);
+    }
     for (key, c, label) in UI_FIELDS {
         if *c == cat && cat != "Smart Guides" {
             let mark = found_mark(ui, d, key);
@@ -488,7 +492,7 @@ fn category_fields(ui: &mut egui::Ui, app: &mut VectorcraftApp, d: &mut Dialog, 
                     // The window's decorations are chosen once, when the app starts. On Linux and the
                     // BSDs the note goes under the next row, which also applies at the next start.
                     if !APP_TITLE_BAR_SHOWN {
-                        ui.label(egui::RichText::new(tl!("Applies the next time VectorCraft starts.")).color(t.text_dim).size(11.0));
+                        ui.label(egui::RichText::new(tl!("Applies the next time Freehold Vector starts.")).color(t.text_dim).size(11.0));
                     }
                 }
             }
@@ -508,7 +512,7 @@ fn category_fields(ui: &mut egui::Ui, app: &mut VectorcraftApp, d: &mut Dialog, 
                     let note = if from_env {
                         tl!("The VECTORCRAFT_TITLEBAR environment variable chooses the title bar while it is set.")
                     } else {
-                        tl!("Applies the next time VectorCraft starts.")
+                        tl!("Applies the next time Freehold Vector starts.")
                     };
                     ui.label(egui::RichText::new(note).color(t.text_dim).size(11.0));
                 }
@@ -566,7 +570,7 @@ fn category_fields(ui: &mut egui::Ui, app: &mut VectorcraftApp, d: &mut Dialog, 
                 choice_row(ui, d, sp.key, sp.label, opts, &v);
                 if sp.key == "gpuPreference" || sp.key == "linuxDisplayServer" {
                     // The window's graphics device and display server are chosen once, when the app starts.
-                    ui.label(egui::RichText::new(tl!("Applies the next time VectorCraft starts.")).color(t.text_dim).size(11.0));
+                    ui.label(egui::RichText::new(tl!("Applies the next time Freehold Vector starts.")).color(t.text_dim).size(11.0));
                 }
                 if sp.key == "linuxDisplayServer" {
                     // Many Wayland desktops give a drawing tablet's pen to the window only through XWayland (#2028).
@@ -688,3 +692,29 @@ fn labeled(ui: &mut egui::Ui, label: &str, add: impl FnOnce(&mut egui::Ui, egui:
 
 #[cfg(test)]
 mod tests;
+
+/// Freehold: the switch that lets plug-ins load and run (FH-21). It takes effect at once and is kept
+/// in its own file beside the preferences ([`vectorcraft_plugins::hosting`]); turned on, the
+/// installed plug-ins load now.
+fn freehold_plugins_row(ui: &mut egui::Ui, app: &mut VectorcraftApp) {
+    let mut on = vectorcraft_plugins::hosting::allowed();
+    let r = ui.checkbox(&mut on, "Allow plug-ins to load and run").on_hover_text(
+        "Plug-ins are programs, and a document can name a plug-in's live effect. While this is off, no plug-in loads or runs: \
+         its effects draw as if the plug-in were missing, and documents keep them.",
+    );
+    if r.changed() {
+        if let Err(e) = vectorcraft_plugins::hosting::choose(on) {
+            app.status(format!("The plug-in setting holds until you quit, but wasn't saved: {e}"));
+        }
+        if on {
+            vectorcraft_engine::cmd::plugin::load_prefs_folder(&mut app.session);
+            app.status("Plug-ins are on: the installed plug-ins are loaded.");
+        } else {
+            app.status("Plug-ins are off: none runs from now on.");
+        }
+    }
+    if !on {
+        ui.label(egui::RichText::new(vectorcraft_plugins::hosting::OFF_NOTE).size(11.0));
+    }
+    ui.add_space(6.0);
+}

@@ -482,7 +482,7 @@ fn type_in_a_placed_document_takes_the_pages_pixels() {
         let key = format!("typeedges-{m:?}-{k}");
         let blob = ImageBlob::new("application/json", key.clone().into_bytes());
         let p = PlacedDocument {
-            link: LinkInfo::new("/art/type.vectorcraft"),
+            link: LinkInfo::new("/art/type.free-vector"),
             key: key.clone(),
             bounding: false,
             page_box: Default::default(),

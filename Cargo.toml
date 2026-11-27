@@ -11,7 +11,7 @@ version = "0.23.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 rust-version = "1.95"
-repository = "https://github.com/storytold/vectorcraft"
+repository = "https://mata.network/help"
 
 [workspace.dependencies]
 # Remade With Rust: pure-Rust allocator (a double free aborts instead of handing one block to
@@ -165,7 +165,7 @@ cognitive_complexity = "deny"
 too_many_arguments = "deny"
 wildcard_imports = "deny"
 dbg_macro = "warn"
-# VectorCraft never crashes: shipped code returns `Result`/`Option` instead of panicking (see
+# Freehold Vector never crashes: shipped code returns `Result`/`Option` instead of panicking (see
 # AGENTS.md › Robustness). Tests may unwrap (clippy.toml).
 unwrap_used = "deny"
 expect_used = "deny"
@@ -194,13 +194,12 @@ codegen-units = 1
 vello_cpu = { path = "vendor/vello_cpu" }
 # Remade With Rust: serde_json fork with byte-identical output, for the whole dependency graph.
 serde_json = { git = "https://github.com/Remade-With-Rust/rusty_json_turbo", rev = "fedea2aa8025f4d7fd4eb02ea6041fbbee4d4d34" }
-hayro-syntax = { git = "https://github.com/storytold/craft-libs", rev = "9be9a63782298ab59cd9b7a42ee9cba4f42a5ccb" }
-hayro-interpret = { git = "https://github.com/storytold/craft-libs", rev = "9be9a63782298ab59cd9b7a42ee9cba4f42a5ccb" }
-hayro-jbig2 = { git = "https://github.com/storytold/craft-libs", rev = "9be9a63782298ab59cd9b7a42ee9cba4f42a5ccb" }
-hayro-cmap = { git = "https://github.com/storytold/craft-libs", rev = "9be9a63782298ab59cd9b7a42ee9cba4f42a5ccb" }
-hayro-postscript = { git = "https://github.com/storytold/craft-libs", rev = "9be9a63782298ab59cd9b7a42ee9cba4f42a5ccb" }
-krilla = { git = "https://github.com/storytold/craft-libs", rev = "9be9a63782298ab59cd9b7a42ee9cba4f42a5ccb" }
-linesweeper = { git = "https://github.com/storytold/craft-libs", rev = "481f66d287b2a06845f3667a19daf35f0fe958ed" }
+hayro-syntax = { path = "../craft-libs-9be9a63/vendor/hayro-syntax" }
+hayro-interpret = { path = "../craft-libs-9be9a63/vendor/hayro-interpret" }
+hayro-jbig2 = { path = "../craft-libs-9be9a63/vendor/hayro-jbig2" }
+hayro-cmap = { path = "../craft-libs-9be9a63/vendor/hayro-cmap" }
+hayro-postscript = { path = "../craft-libs-9be9a63/vendor/hayro-postscript" }
+krilla = { path = "../craft-libs-9be9a63/vendor/krilla" }
 ecolor = { git = "https://github.com/storytold/egui.git", rev = "6d518fc799681571963842f95b55a6b68431b15a" }
 emath = { git = "https://github.com/storytold/egui.git", rev = "6d518fc799681571963842f95b55a6b68431b15a" }
 epaint = { git = "https://github.com/storytold/egui.git", rev = "6d518fc799681571963842f95b55a6b68431b15a" }
@@ -216,3 +215,16 @@ eframe = { git = "https://github.com/storytold/egui.git", rev = "6d518fc79968157
 egui_demo_lib = { git = "https://github.com/storytold/egui.git", rev = "6d518fc799681571963842f95b55a6b68431b15a" }
 egui_inspection = { git = "https://github.com/storytold/egui.git", rev = "6d518fc799681571963842f95b55a6b68431b15a" }
 winit = { git = "https://github.com/storytold/winit.git", rev = "a517b3846ee8457d84ee4975110bfda6797c44dc" }
+
+[patch."https://github.com/storytold/craft-libs"]
+craft-update = { path = "../craft-libs-1b34eba/crates/update" }
+craft-docpath = { path = "../craft-libs-9be9a63/crates/docpath" }
+craft-fonts-build = { path = "../craft-libs-9be9a63/crates/fonts-build" }
+craft-i18n = { path = "../craft-libs-9be9a63/crates/i18n" }
+craft-keymap = { path = "../craft-libs-9be9a63/crates/keymap" }
+craft-pdf = { path = "../craft-libs-9be9a63/crates/pdf" }
+craft-print = { path = "../craft-libs-9be9a63/crates/print" }
+craft-proof = { path = "../craft-libs-9be9a63/crates/proof" }
+craft-ui = { path = "../craft-libs-9be9a63/crates/ui" }
+craft-vectorcraft-format = { path = "../craft-libs-9be9a63/crates/vectorcraft-format" }
+craft-window = { path = "../craft-libs-9be9a63/crates/window" }

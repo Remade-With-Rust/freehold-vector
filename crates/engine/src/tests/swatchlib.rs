@@ -143,9 +143,9 @@ fn save_and_load_round_trip_keeps_cmyk_spot_and_groups() {
     run(&mut s, "swatch.new", json!({"name": "Ink", "color": {"c": 1.0, "m": 0.5, "y": 0.0, "k": 0.2}, "spot": true}));
     run(&mut s, "swatch.newGroup", json!({"name": "Brand", "colors": ["#123456", "#abcdef"]}));
     let r = run(&mut s, "swatch.library.save", json!({"names": ["Ink", "Brand", "Sunset"], "name": "Brand Kit"}));
-    assert_eq!((r["format"].as_str(), r["count"].as_u64()), (Some("vcswatches"), Some(4)));
+    assert_eq!((r["format"].as_str(), r["count"].as_u64()), (Some("free-vector-swatches"), Some(4)));
     let data = r["data"].as_str().unwrap().to_string();
-    let r = run(&mut s, "swatch.library.load", json!({"data": data, "name": "kit.vcswatches"}));
+    let r = run(&mut s, "swatch.library.load", json!({"data": data, "name": "kit.free-vector-swatches"}));
     assert_eq!((r["name"].as_str(), r["count"].as_u64()), (Some("Brand Kit"), Some(4)));
     let id = r["library"].as_str().unwrap().to_string();
     let (_, lib) = cmd::swatchlib::library(&s, &id).unwrap();
@@ -204,7 +204,7 @@ fn library_commands_refuse_params_of_the_wrong_form() {
     }
     assert_eq!((swatches(&s), undo_len(&s)), (names.clone(), before), "nothing changed");
     let r = run(&mut s, "swatch.library.save", json!({"path": null, "format": null, "name": null, "names": null, "user": null}));
-    assert_eq!(r["format"], "vcswatches");
+    assert_eq!(r["format"], "free-vector-swatches");
     let r = run(&mut s, "swatch.library.load", json!({"path": null, "data": data, "dataBase64": null, "name": null}));
     assert_eq!(r["count"], 9);
     run(&mut s, "swatch.resetDefaults", json!({"replace": null}));
@@ -218,7 +218,7 @@ fn library_commands_refuse_params_of_the_wrong_form() {
 #[test]
 fn library_loads_validate_name_before_reading_a_file_or_decoding_data() {
     let mut s = session();
-    let missing = temp_dir("invalid-load-name").join("missing.vcswatches").to_string_lossy().to_string();
+    let missing = temp_dir("invalid-load-name").join("missing.free-vector-swatches").to_string_lossy().to_string();
     for cmd in ["swatch.library.load", "graphicStyle.loadLibrary", "symbol.loadLibrary", "brush.loadLibrary"] {
         for name in [json!(5), json!([])] {
             let p = json!({"path": missing, "name": name});
@@ -253,8 +253,8 @@ fn libraries_saved_in_the_user_folder_are_user_defined() {
     assert!(std::fs::read_to_string(&css).unwrap().contains("  --white: #ffffff;"));
     // A name with nothing a file name can keep is saved as Library.vcswatches, and User Defined lists it.
     let r = run(&mut s, "swatch.library.save", json!({"user": true, "name": "..."}));
-    assert_eq!(r["library"], "user/Library.vcswatches");
-    assert_eq!(cmd::swatchlib::library(&s, "user/Library.vcswatches").map(|(info, _)| info.name), Some("...".into()));
+    assert_eq!(r["library"], "user/Library.free-vector-swatches");
+    assert_eq!(cmd::swatchlib::library(&s, "user/Library.free-vector-swatches").map(|(info, _)| info.name), Some("...".into()));
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -295,7 +295,7 @@ fn another_documents_swatches_load_as_a_library() {
     let mut s = session();
     run(&mut s, "swatch.new", json!({"name": "Signal", "color": "#ff3300"}));
     let b64 = run(&mut s, "document.serialize", json!({}))["dataBase64"].as_str().unwrap().to_string();
-    let r = run(&mut s, "swatch.library.load", json!({"dataBase64": b64, "name": "Poster.vectorcraft"}));
+    let r = run(&mut s, "swatch.library.load", json!({"dataBase64": b64, "name": "Poster.free-vector"}));
     assert_eq!(r["name"], "Poster");
     let (_, lib) = cmd::swatchlib::library(&s, r["library"].as_str().unwrap()).unwrap();
     assert!(lib.swatch("Signal").is_some() && lib.swatch("[None]").is_none());
@@ -380,7 +380,7 @@ fn swatch_exchange_files_save_with_models_kinds_and_groups() {
     assert_eq!(run(&mut s, "swatch.library.save", json!({ "path": path }))["format"], "ase");
     assert!(std::fs::read(&path).unwrap().starts_with(b"ASEF"));
     let e = s.execute("swatch.library.save", &json!({"format": "aco"})).unwrap_err().to_string();
-    assert!(e.contains("vcswatches, gpl, ase or css"), "{e}");
+    assert!(e.contains("free-vector-swatches, gpl, ase or css"), "{e}");
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -390,7 +390,7 @@ fn save_counts_the_swatches_the_file_holds() {
     // A new document has 46 solid colors and 4 linear or radial gradients besides None. Mesh is a freeform gradient.
     run(&mut s, "swatch.new", json!({"name": "Mesh", "gradient": {"kind": "freeform"}}));
     let mut counts = vec![];
-    for format in ["vcswatches", "gpl", "ase", "css"] {
+    for format in ["free-vector-swatches", "gpl", "ase", "css"] {
         let r = run(&mut s, "swatch.library.save", json!({ "format": format }));
         // The libraries load back with that many swatches, and the CSS file has one property for each.
         let held = if format == "css" {
@@ -401,7 +401,7 @@ fn save_counts_the_swatches_the_file_holds() {
         };
         counts.push((format, r["count"].as_u64().unwrap(), held));
     }
-    assert_eq!(counts, [("vcswatches", 51, 51), ("gpl", 46, 46), ("ase", 46, 46), ("css", 50, 50)]);
+    assert_eq!(counts, [("free-vector-swatches", 51, 51), ("gpl", 46, 46), ("ase", 46, 46), ("css", 50, 50)]);
 }
 
 #[test]
@@ -450,23 +450,23 @@ fn loaded_libraries_copy_into_the_user_folder_without_replacing_files() {
     // A document's swatches and a library loaded from data are written as .vcswatches.
     run(&mut s, "swatch.new", json!({"name": "Signal", "color": "#ff3300"}));
     let b64 = run(&mut s, "document.serialize", json!({}))["dataBase64"].as_str().unwrap().to_string();
-    let poster = elsewhere.join("Poster.vectorcraft");
+    let poster = elsewhere.join("Poster.free-vector");
     std::fs::write(&poster, vectorcraft_format::base64_decode(&b64).unwrap()).unwrap();
     let loaded = run(&mut s, "swatch.library.load", json!({ "path": poster.to_string_lossy() }))["library"].clone();
     let r = run(&mut s, "swatch.library.copyToUser", json!({ "library": loaded }));
-    assert_eq!((r["library"].as_str(), r["copied"].as_bool()), (Some("user/Poster.vcswatches"), Some(true)));
-    assert!(cmd::swatchlib::library(&s, "user/Poster.vcswatches").unwrap().1.swatch("Signal").is_some());
+    assert_eq!((r["library"].as_str(), r["copied"].as_bool()), (Some("user/Poster.free-vector-swatches"), Some(true)));
+    assert!(cmd::swatchlib::library(&s, "user/Poster.free-vector-swatches").unwrap().1.swatch("Signal").is_some());
     // Copied again, the document's swatches are written as the same bytes: the copy there is used.
     let loaded = run(&mut s, "swatch.library.load", json!({ "path": poster.to_string_lossy() }))["library"].clone();
     let r = run(&mut s, "swatch.library.copyToUser", json!({ "library": loaded }));
-    assert_eq!((r["library"].as_str(), r["copied"].as_bool()), (Some("user/Poster.vcswatches"), Some(false)));
+    assert_eq!((r["library"].as_str(), r["copied"].as_bool()), (Some("user/Poster.free-vector-swatches"), Some(false)));
     let kit = vectorcraft_format::base64_encode(&sample());
     let loaded = run(&mut s, "swatch.library.load", json!({"dataBase64": kit, "name": "Kit.ase"}))["library"].clone();
-    assert_eq!(run(&mut s, "swatch.library.copyToUser", json!({ "library": loaded }))["library"], "user/Kit.vcswatches");
+    assert_eq!(run(&mut s, "swatch.library.copyToUser", json!({ "library": loaded }))["library"], "user/Kit.free-vector-swatches");
     // A library without a name is copied as Library.
     let loaded = run(&mut s, "swatch.library.load", json!({"data": "GIMP Palette\nName:\n0 0 0 Black\n"}))["library"].clone();
     let r = run(&mut s, "swatch.library.copyToUser", json!({ "library": loaded }));
-    assert_eq!((r["library"].as_str(), r["name"].as_str(), r["copied"].as_bool()), (Some("user/Library.vcswatches"), Some("Library"), Some(true)));
+    assert_eq!((r["library"].as_str(), r["name"].as_str(), r["copied"].as_bool()), (Some("user/Library.free-vector-swatches"), Some("Library"), Some(true)));
     // When the source no longer reads as a library, the copy fails and no new file is left in the folder.
     let junk = elsewhere.join("Junk.ase");
     std::fs::write(&junk, ase(&[Block::Color("Junk", b"RGB ", &[0.0, 1.0, 0.0], 2)])).unwrap();
@@ -783,7 +783,7 @@ fn a_library_named_like_a_device_keeps_the_library_with_its_file_name() {
         assert_eq!(s.swatch_libraries.get(&a).unwrap().1.name, first);
         assert_eq!(s.swatch_libraries.get(&b).unwrap().1.name, second);
         // The name of the numbered file the second one got is a third library's own name.
-        let third = b.strip_prefix("user/").unwrap().strip_suffix(".vcswatches").unwrap().to_string();
+        let third = b.strip_prefix("user/").unwrap().strip_suffix(".free-vector-swatches").unwrap().to_string();
         let c = save(&mut s, &third);
         assert!(c != a && c != b, "{third}: {c}");
         assert_eq!(save(&mut s, &third), c, "saving {third} again replaces {third}");

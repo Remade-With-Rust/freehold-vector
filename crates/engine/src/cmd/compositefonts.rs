@@ -18,7 +18,7 @@ use super::typecmd::refresh_bounds;
 use super::{CommandSpec, Result, Session, bad, cmd, has_doc, switch_or, text_param};
 
 /// The extension of the files Export writes and Import reads.
-pub const EXTS: &[&str] = &["vccomposite"];
+pub const EXTS: &[&str] = &["free-vector-composite", "vccomposite"];
 
 /// The largest file Import reads, in bytes.
 const MAX_FILE_BYTES: usize = 4 << 20;
@@ -51,7 +51,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Export Composite Fonts",
             [],
             None,
-            "{path?: .vccomposite file, names?: [name] (default: all), fonts?: [{name, parts}] (as type.compositeFonts.set takes them)} write the active document's composite fonts (all, or those named, any case), or the fonts given, to a file type.compositeFonts.import reads; without path the file's text comes back as data → {path, count} | {data, count}",
+            "{path?: .free-vector-composite file, names?: [name] (default: all), fonts?: [{name, parts}] (as type.compositeFonts.set takes them)} write the active document's composite fonts (all, or those named, any case), or the fonts given, to a file type.compositeFonts.import reads; without path the file's text comes back as data → {path, count} | {data, count}",
             has_doc,
             export
         ),
@@ -60,7 +60,7 @@ pub fn specs() -> Vec<CommandSpec> {
             "Import Composite Fonts",
             [],
             None,
-            "{path: .vccomposite file | data: its text | dataBase64: its bytes (at most 4 MB), apply?: bool = true} read the composite fonts a file holds (type.compositeFonts.export writes them); with apply they join the active document's, a font of the same name (any case) replaced, as one undo step, none when nothing changes; apply false only reads them → {fonts, imported: [name]}",
+            "{path: .free-vector-composite file (or .free-vector-composite) | data: its text | dataBase64: its bytes (at most 4 MB), apply?: bool = true} read the composite fonts a file holds (type.compositeFonts.export writes them); with apply they join the active document's, a font of the same name (any case) replaced, as one undo step, none when nothing changes; apply false only reads them → {fonts, imported: [name]}",
             has_doc,
             import
         ),

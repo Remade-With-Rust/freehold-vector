@@ -96,7 +96,9 @@ impl GraphicStyle {
 // ---------- .vcstyles files ----------
 
 /// The extension (and `format` header) of graphic style library files.
-pub const STYLES_EXT: &str = "vcstyles";
+pub const STYLES_EXT: &str = "free-vector-styles";
+/// The extension (and `format`) VectorCraft wrote. Still read; never written.
+pub const OLD_STYLES_EXT: &str = "vcstyles";
 
 /// The version of the `.vcstyles` files [`write`] writes. Version 2: a positive Twist angle turns
 /// clockwise ([`crate::twist`]).
@@ -121,7 +123,7 @@ pub fn write(lib: &StyleLibrary) -> String {
 /// an app that turned Twist counterclockwise: its Twist angles are negated.
 pub fn read(text: &str, name: &str) -> Result<StyleLibrary, String> {
     let f: NativeFile = serde_json::from_str(text.trim_start_matches('\u{feff}')).map_err(|e| format!("not a graphic style library: {e}"))?;
-    if f.format != STYLES_EXT {
+    if f.format != STYLES_EXT && f.format != OLD_STYLES_EXT {
         return Err(format!("not a graphic style library (format `{}`)", f.format));
     }
     let mut lib = f.library;
@@ -138,7 +140,7 @@ pub fn read(text: &str, name: &str) -> Result<StyleLibrary, String> {
 pub fn sniff(text: &str) -> bool {
     let t = text.trim_start_matches('\u{feff}').trim_start();
     let head = t.char_indices().nth(256).map_or(t, |(i, _)| &t[..i]);
-    t.starts_with('{') && head.contains(&format!("\"{STYLES_EXT}\""))
+    t.starts_with('{') && (head.contains(&format!("\"{STYLES_EXT}\"")) || head.contains(&format!("\"{OLD_STYLES_EXT}\"")))
 }
 
 // ---------- built-in libraries ----------
@@ -487,7 +489,7 @@ mod tests {
         // An unnamed library takes the file's name; other JSON isn't a library.
         let unnamed = write(&StyleLibrary { name: " ".into(), ..lib.clone() });
         assert_eq!(read(&unnamed, "Mine").unwrap().name, "Mine");
-        assert!(read("{\"format\": \"vcswatches\", \"version\": 1, \"name\": \"x\"}", "x").is_err());
+        assert!(read("{\"format\": \"free-vector-swatches\", \"version\": 1, \"name\": \"x\"}", "x").is_err());
     }
 
     #[test]

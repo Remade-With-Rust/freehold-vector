@@ -220,7 +220,7 @@ fn assets_round_trip_through_the_native_format() {
     run(&mut s, "assets.add", json!({"ids": [a, b], "multiple": false, "name": "Both"}));
     let saved = s.doc().unwrap().doc.assets.clone();
     let b64 = run(&mut s, "document.serialize", json!({"format": "vectorcraft"}))["dataBase64"].as_str().unwrap().to_string();
-    run(&mut s, "document.open", json!({"name": "assets.vectorcraft", "dataBase64": b64}));
+    run(&mut s, "document.open", json!({"name": "assets.free-vector", "dataBase64": b64}));
     assert_eq!(s.doc().unwrap().doc.assets, saved);
     // A new asset never takes an id already used.
     let c = rect(&mut s, 90.0, 10.0, 20.0, 20.0);

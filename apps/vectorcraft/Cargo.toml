@@ -4,7 +4,8 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
-default-run = "vectorcraft"
+default-run = "freehold-vector"
+autobins = false
 
 [lints]
 workspace = true
@@ -17,10 +18,12 @@ accessibility = ["eframe/accesskit"]
 [dependencies]
 rusty_alloc-api = { workspace = true }
 vectorcraft-engine = { workspace = true, features = ["bundled-fonts", "heif"] }
+getrandom = "0.3"
+vectorcraft-plugins = { workspace = true }
 vectorcraft-ui-egui = { workspace = true }
 vectorcraft-text = { workspace = true }
 # Shared across the Craft suite: decides who draws the window frame per desktop (compositor vs app)
-# so VectorCraft matches the rest on Linux. `egui` adds `craft_window::decorate`. See #217.
+# so Freehold Vector matches the rest on Linux. `egui` adds `craft_window::decorate`. See #217.
 craft-window = { workspace = true }
 eframe = { workspace = true, features = ["clipboard", "default_fonts", "wayland", "x11"] }
 egui = { workspace = true }
@@ -128,3 +131,7 @@ tempfile = "3"
 socket2 = { workspace = true }
 # src/portal_save.rs's tests build and read the portal's D-Bus values on every system.
 zbus = "=5.19.0"
+
+[[bin]]
+name = "freehold-vector"
+path = "src/main.rs"

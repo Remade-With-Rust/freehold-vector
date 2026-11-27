@@ -174,8 +174,8 @@ fn save_and_load_round_trip_with_patterns_and_unlinked_swatches() {
     let r = run(&mut s, "graphicStyle.saveLibrary", json!({"names": ["Dotted", "Sunshine"], "name": "Kit"}));
     assert_eq!(r["count"], 2);
     let data = r["data"].as_str().unwrap().to_string();
-    assert!(data.contains("\"vcstyles\""));
-    let r = run(&mut s, "graphicStyle.loadLibrary", json!({"data": data, "name": "kit.vcstyles"}));
+    assert!(data.contains("\"free-vector-styles\""));
+    let r = run(&mut s, "graphicStyle.loadLibrary", json!({"data": data, "name": "kit.free-vector-styles"}));
     assert_eq!((r["name"].as_str(), r["count"].as_u64()), (Some("Kit"), Some(2)));
     let lib_id = r["library"].as_str().unwrap().to_string();
     let (_, lib) = cmd::stylelib::library(&s, &lib_id).unwrap();
@@ -214,7 +214,7 @@ fn user_libraries_and_other_documents_styles() {
     let mut s = session();
     s.style_libraries.set_user_dir(Some(dir.to_string_lossy().to_string()));
     let r = run(&mut s, "graphicStyle.saveLibrary", json!({"user": true, "name": "My: Looks"}));
-    assert_eq!(r["library"], "user/My- Looks.vcstyles");
+    assert_eq!(r["library"], "user/My- Looks.free-vector-styles");
     let path = r["path"].as_str().unwrap().to_string();
     let list = run(&mut s, "graphicStyle.libraries", json!({}));
     let user: Vec<&Value> = list["libraries"].as_array().unwrap().iter().filter(|l| l["category"] == "user").collect();
@@ -223,12 +223,12 @@ fn user_libraries_and_other_documents_styles() {
     assert_eq!(list["userFolder"].as_str(), Some(dir.to_string_lossy().as_ref()));
     // Opening a file of the user folder gives its User Defined library, and so does a file with the
     // same bytes in another folder.
-    assert_eq!(run(&mut s, "graphicStyle.loadLibrary", json!({ "path": path }))["library"], "user/My- Looks.vcstyles");
+    assert_eq!(run(&mut s, "graphicStyle.loadLibrary", json!({ "path": path }))["library"], "user/My- Looks.free-vector-styles");
     let elsewhere = dir.with_file_name(format!("vc-stylelib-elsewhere-{}", std::process::id()));
     std::fs::create_dir_all(&elsewhere).unwrap();
-    let copy = elsewhere.join("Looks.vcstyles");
+    let copy = elsewhere.join("Looks.free-vector-styles");
     std::fs::copy(&path, &copy).unwrap();
-    assert_eq!(run(&mut s, "graphicStyle.loadLibrary", json!({ "path": copy.to_string_lossy() }))["library"], "user/My- Looks.vcstyles");
+    assert_eq!(run(&mut s, "graphicStyle.loadLibrary", json!({ "path": copy.to_string_lossy() }))["library"], "user/My- Looks.free-vector-styles");
     let _ = std::fs::remove_dir_all(elsewhere);
     let _ = std::fs::remove_dir_all(dir);
 
@@ -236,7 +236,7 @@ fn user_libraries_and_other_documents_styles() {
     let id = rect(&mut s, 0.0, 0.0, 10.0, 10.0);
     run(&mut s, "graphicStyle.new", json!({"name": "Poster Look", "id": id.0}));
     let b64 = run(&mut s, "document.serialize", json!({}))["dataBase64"].as_str().unwrap().to_string();
-    let r = run(&mut s, "graphicStyle.loadLibrary", json!({"dataBase64": b64, "name": "Poster.vectorcraft"}));
+    let r = run(&mut s, "graphicStyle.loadLibrary", json!({"dataBase64": b64, "name": "Poster.free-vector"}));
     assert_eq!(r["name"], "Poster");
     let (_, lib) = cmd::stylelib::library(&s, r["library"].as_str().unwrap()).unwrap();
     assert!(lib.style("Poster Look").is_some_and(|g: &GraphicStyle| g.id == 0));

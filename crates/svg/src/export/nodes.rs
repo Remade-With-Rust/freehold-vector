@@ -152,7 +152,9 @@ pub(super) const MASK: &str = "maskUnits=\"userSpaceOnUse\" color-interpolation=
 
 /// Attribute of an exported opacity mask listing its options that differ from the defaults
 /// (clipping, not inverted): `noclip`, `invert`.
-pub(crate) const MASK_FLAGS: &str = "data-vectorcraft-mask";
+pub(crate) const MASK_FLAGS: &str = "data-freehold-vector-mask";
+/// The attribute VectorCraft wrote. Still read; never written.
+pub(crate) const OLD_MASK_FLAGS: &str = "data-vectorcraft-mask";
 
 impl Writer<'_> {
     /// Paint a shape (`d`) with a node's appearance stack. `paths` is the same shape in document

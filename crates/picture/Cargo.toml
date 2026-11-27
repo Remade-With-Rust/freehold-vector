@@ -3,7 +3,7 @@ name = "vectorcraft-picture"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "VectorCraft raster pictures: PNG, JPEG, GIF and WebP read and written with the Remade With Rust codecs; other formats through image"
+description = "Freehold Vector raster pictures: PNG, JPEG, GIF and WebP read and written with the Remade With Rust codecs; other formats through image"
 
 [lints]
 workspace = true

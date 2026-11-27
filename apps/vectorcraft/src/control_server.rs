@@ -15,6 +15,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
 
 use serde_json::{Value, json};
+use vectorcraft_engine::control_auth;
 use vectorcraft_ui_egui::ControlRequest;
 
 #[path = "control_deadlines.rs"]
@@ -57,19 +58,45 @@ impl Default for ConnectionTimeouts {
     }
 }
 
+/// The secret of this run (Freehold): the one given in the token variable, else 256 random bits from
+/// the operating system, written to a file only this user can read.
+fn make_token(port: u16) -> std::io::Result<String> {
+    let chosen = std::env::var(control_auth::TOKEN_ENV).ok().map(|t| t.trim().to_string()).filter(|t| !t.is_empty());
+    if let Some(token) = chosen {
+        if token.len() < control_auth::MIN_TOKEN_LEN {
+            return Err(std::io::Error::other(format!("{} must have at least {} characters", control_auth::TOKEN_ENV, control_auth::MIN_TOKEN_LEN)));
+        }
+        return Ok(token);
+    }
+    let mut bytes = [0u8; 32];
+    getrandom::fill(&mut bytes).map_err(|e| std::io::Error::other(format!("no random numbers for the control token: {e}")))?;
+    let token = control_auth::hex(&bytes);
+    let path = control_auth::write_token_file(port, &token)?;
+    eprintln!("freehold-vector: the control token is in {}", path.display());
+    Ok(token)
+}
+
 pub fn start(port: u16, ctx: egui::Context) -> Receiver<ControlRequest> {
     let (tx, rx) = channel::<ControlRequest>();
     let listener = match TcpListener::bind(("127.0.0.1", port)) {
         Ok(l) => l,
         Err(e) => {
-            eprintln!("vectorcraft: control server failed to bind 127.0.0.1:{port}: {e}");
+            eprintln!("freehold-vector: control server failed to bind 127.0.0.1:{port}: {e}");
             return rx;
         }
     };
-    eprintln!("vectorcraft: control server listening on 127.0.0.1:{port}");
+    // Freehold: no token, no server.
+    let token: Arc<str> = match make_token(listener.local_addr().map_or(port, |a| a.port())) {
+        Ok(token) => token.into(),
+        Err(e) => {
+            eprintln!("freehold-vector: control server not started, as it has no token: {e}");
+            return rx;
+        }
+    };
+    eprintln!("freehold-vector: control server listening on 127.0.0.1:{port}");
     #[cfg(target_os = "macos")]
     keep_answering();
-    std::thread::spawn(move || accept_loop(listener, tx, ctx));
+    std::thread::spawn(move || accept_loop_with(listener, tx, ctx, Some(token)));
     rx
 }
 
@@ -92,7 +119,14 @@ fn keep_answering() {
     std::mem::forget(activity);
 }
 
+/// Upstream's tests, which aren't about the handshake.
+#[cfg(test)]
 fn accept_loop(listener: TcpListener, tx: Sender<ControlRequest>, ctx: egui::Context) {
+    accept_loop_with(listener, tx, ctx, None);
+}
+
+/// Accept connections; every one's first line is checked against `token` (Freehold).
+fn accept_loop_with(listener: TcpListener, tx: Sender<ControlRequest>, ctx: egui::Context, token: Option<Arc<str>>) {
     let open = Arc::new(AtomicUsize::new(0));
     for stream in listener.incoming().flatten() {
         let Some(slot) = acquire_slot(&open) else {
@@ -103,8 +137,8 @@ fn accept_loop(listener: TcpListener, tx: Sender<ControlRequest>, ctx: egui::Con
             }
             continue;
         };
-        if let Err(e) = spawn_connection(stream, tx.clone(), ctx.clone(), slot, ConnectionTimeouts::default()) {
-            eprintln!("vectorcraft: control worker failed to start: {e}");
+        if let Err(e) = spawn_connection_with(stream, tx.clone(), ctx.clone(), slot, token.clone(), ConnectionTimeouts::default()) {
+            eprintln!("freehold-vector: control worker failed to start: {e}");
         }
     }
 }
@@ -131,15 +165,61 @@ impl Drop for ConnectionSlot {
     }
 }
 
-fn spawn_connection(
+/// Upstream's tests, which aren't about the handshake.
+#[cfg(test)]
+fn spawn_connection(stream: TcpStream, tx: Sender<ControlRequest>, ctx: egui::Context, slot: ConnectionSlot, timeouts: ConnectionTimeouts) -> std::io::Result<std::thread::JoinHandle<()>> {
+    spawn_connection_with(stream, tx, ctx, slot, None, timeouts)
+}
+
+/// Read a connection's first line, at most [`control_auth::MAX_AUTH_LINE`] bytes, a byte at a time (so
+/// nothing after it is taken from the socket before the token is checked), within `wait` (Freehold).
+fn first_line(stream: &TcpStream, wait: Duration) -> Vec<u8> {
+    let mut line = Vec::new();
+    if stream.set_read_timeout(Some(wait)).is_err() {
+        return line;
+    }
+    let mut reader = stream;
+    let mut byte = [0u8; 1];
+    while line.len() < control_auth::MAX_AUTH_LINE {
+        match reader.read(&mut byte) {
+            Ok(1) if byte[0] == b'\n' => break,
+            Ok(1) => line.push(byte[0]),
+            _ => break,
+        }
+    }
+    line
+}
+
+/// The handshake (Freehold): `true` when `token` is `None` or the first line carries it. Either way the
+/// answer is written; a refused peer's further lines are drained and the connection closed.
+fn authenticate(stream: &TcpStream, token: Option<&str>, wait: Duration) -> bool {
+    let Some(token) = token else { return true };
+    let first = first_line(stream, wait);
+    let answer = control_auth::check_first_line(&String::from_utf8_lossy(&first), token);
+    let ok = answer.is_ok();
+    let mut out = stream;
+    if writeln!(out, "{}", answer.unwrap_or_else(|refused| refused)).and_then(|()| out.flush()).is_err() {
+        return false;
+    }
+    if !ok && let Ok(s) = stream.try_clone() {
+        close_gracefully(s);
+    }
+    ok
+}
+
+fn spawn_connection_with(
     stream: TcpStream,
     tx: Sender<ControlRequest>,
     ctx: egui::Context,
     slot: ConnectionSlot,
+    token: Option<Arc<str>>,
     timeouts: ConnectionTimeouts,
 ) -> std::io::Result<std::thread::JoinHandle<()>> {
     std::thread::Builder::new().name("vectorcraft-control".into()).spawn(move || {
         let _slot = slot;
+        if !authenticate(&stream, token.as_deref(), timeouts.line) {
+            return;
+        }
         serve_socket(stream, timeouts, |method, params| {
             let (req, rrx) = ControlRequest::new(method, params);
             let ticket = req.ticket();
@@ -318,3 +398,55 @@ fn serve_lines_with<R: Read, W: Write>(
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod freehold_tests {
+    use super::*;
+
+    /// The whole server with a real token, and a stand-in UI that counts what reaches it.
+    fn serve_locked() -> (std::net::SocketAddr, Arc<AtomicUsize>) {
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (tx, rx) = channel::<ControlRequest>();
+        let reached = Arc::new(AtomicUsize::new(0));
+        let count = reached.clone();
+        std::thread::spawn(move || {
+            for req in rx {
+                count.fetch_add(1, Ordering::SeqCst);
+                let _ = req.reply.send(json!({"ok": true, "result": {"method": req.method}}));
+            }
+        });
+        std::thread::spawn(move || accept_loop_with(listener, tx, egui::Context::default(), Some(Arc::from("the right token, long enough"))));
+        (addr, reached)
+    }
+
+    /// Sends `lines`; returns each reply line until the server closes or stops answering.
+    fn talk(addr: std::net::SocketAddr, lines: &str) -> Vec<String> {
+        let mut c = TcpStream::connect(addr).unwrap();
+        c.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+        c.write_all(lines.as_bytes()).unwrap();
+        c.shutdown(std::net::Shutdown::Write).unwrap();
+        BufReader::new(c).lines().map_while(Result::ok).collect()
+    }
+
+    #[test]
+    fn only_the_right_token_reaches_the_app() {
+        let (addr, reached) = serve_locked();
+        let ping = "{\"id\":1,\"method\":\"engine.commands\"}\n";
+        for (what, first) in [
+            ("no token", String::new()),
+            ("wrong token", "{\"id\":0,\"method\":\"auth\",\"params\":{\"token\":\"wrong\"}}\n".to_string()),
+            ("a web page's POST", "POST / HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: text/plain\r\n\r\n".to_string()),
+        ] {
+            let replies = talk(addr, &format!("{first}{ping}"));
+            assert_eq!(replies.len(), 1, "{what}: {replies:?}");
+            assert!(replies[0].contains("authentication required"), "{what}: {replies:?}");
+            assert_eq!(reached.load(Ordering::SeqCst), 0, "{what} reached the app");
+        }
+        let right = "{\"id\":0,\"method\":\"auth\",\"params\":{\"token\":\"the right token, long enough\"}}\n";
+        let replies = talk(addr, &format!("{right}{ping}"));
+        assert!(replies[0].contains("\"authenticated\":true"), "{replies:?}");
+        assert!(replies[1].contains("engine.commands"), "{replies:?}");
+        assert_eq!(reached.load(Ordering::SeqCst), 1, "the same request gets through with the right token");
+    }
+}

@@ -48,7 +48,7 @@ fn press_ok(app: &mut VectorcraftApp) {
 #[test]
 fn revert_asks_then_reloads_in_the_same_tab_keeping_every_zoom() {
     let d = dir("revert");
-    let path = d.join("a.vectorcraft").to_string_lossy().to_string();
+    let path = d.join("a.free-vector").to_string_lossy().to_string();
     let mut app = app();
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
     rect(&mut app);
@@ -84,7 +84,7 @@ fn revert_asks_then_reloads_in_the_same_tab_keeping_every_zoom() {
 #[test]
 fn revert_with_the_artboard_tool_keeps_the_active_artboard() {
     let d = dir("revert-artboard");
-    let path = d.join("a.vectorcraft").to_string_lossy().to_string();
+    let path = d.join("a.free-vector").to_string_lossy().to_string();
     let mut app = app();
     app.run("file.new", json!({"width": 100, "height": 100, "artboards": 3})).unwrap();
     app.run("file.saveAs", json!({"path": path})).unwrap();
@@ -102,7 +102,7 @@ fn revert_with_the_artboard_tool_keeps_the_active_artboard() {
 #[test]
 fn a_batch_that_reverts_with_the_artboard_tool_keeps_the_active_artboard() {
     let d = dir("revert-batch");
-    let path = d.join("a.vectorcraft").to_string_lossy().to_string();
+    let path = d.join("a.free-vector").to_string_lossy().to_string();
     let mut app = app();
     app.run("file.new", json!({"width": 100, "height": 100, "artboards": 3})).unwrap();
     app.run("file.saveAs", json!({"path": path})).unwrap();
@@ -132,8 +132,8 @@ fn batch_with_the_artboard_tool_keeps_the_active_artboard() {
     std::fs::create_dir_all(&src).unwrap();
     let mut other = app();
     other.run("file.new", json!({"width": 50, "height": 50})).unwrap();
-    other.run("file.saveAs", json!({"path": src.join("b.vectorcraft").to_string_lossy()})).unwrap();
-    let path = d.join("a.vectorcraft").to_string_lossy().to_string();
+    other.run("file.saveAs", json!({"path": src.join("b.free-vector").to_string_lossy()})).unwrap();
+    let path = d.join("a.free-vector").to_string_lossy().to_string();
     let mut app = app();
     app.run("file.new", json!({"width": 100, "height": 100, "artboards": 3})).unwrap();
     app.run("dataset.new", json!({"name": "a"})).unwrap();
@@ -159,7 +159,7 @@ fn new_from_template_takes_bytes_from_agents() {
     let mut app = app();
     app.run("file.new", json!({})).unwrap();
     let bytes = app.session.execute("document.serialize", &json!({"format": "template"})).unwrap();
-    let r = app.run("file.newFromTemplate", json!({"name": "flyer.vctemplate", "dataBase64": bytes["dataBase64"]})).unwrap();
+    let r = app.run("file.newFromTemplate", json!({"name": "flyer.free-vector-template", "dataBase64": bytes["dataBase64"]})).unwrap();
     assert!(r["title"].as_str().is_some_and(|t| t.starts_with("Untitled-")), "{r}");
     assert_eq!((app.session.documents().len(), app.views.len()), (2, 2));
     assert_eq!(app.session.active().unwrap().path, None);
@@ -194,15 +194,15 @@ fn show_in_folder_needs_a_saved_document_and_a_file_manager() {
     let mut app = app();
     app.run("file.new", json!({})).unwrap();
     assert!(!menus::enabled(&app, "file.reveal"));
-    app.session.doc_mut().unwrap().path = Some("/art/a.vectorcraft".into());
+    app.session.doc_mut().unwrap().path = Some("/art/a.free-vector".into());
     assert!(!menus::enabled(&app, "file.reveal"), "no file manager (web)");
     app.services.reveal = Some(Box::new(move |p: &str| {
         s.borrow_mut().push(p.to_string());
         Ok(())
     }));
     assert!(menus::enabled(&app, "file.reveal"));
-    assert_eq!(app.run("file.reveal", json!({})).unwrap()["path"], "/art/a.vectorcraft");
-    assert_eq!(*shown.borrow(), ["/art/a.vectorcraft"]);
+    assert_eq!(app.run("file.reveal", json!({})).unwrap()["path"], "/art/a.free-vector");
+    assert_eq!(*shown.borrow(), ["/art/a.free-vector"]);
 }
 
 #[test]
@@ -221,7 +221,7 @@ fn the_palette_lists_document_color_mode_once() {
 #[test]
 fn a_document_reopens_at_its_saved_view() {
     let d = dir("view");
-    let path = d.join("v.vectorcraft").to_string_lossy().to_string();
+    let path = d.join("v.free-vector").to_string_lossy().to_string();
     let mut app = app();
     app.run("file.new", json!({"width": 300, "height": 200})).unwrap();
     {
@@ -262,7 +262,7 @@ fn a_saved_ai_file_reopens_on_the_artboard_active_when_saved() {
 #[test]
 fn replacing_a_file_that_opening_left_things_out_of_asks_first() {
     let d = dir("lossy");
-    let path = d.join("a.vectorcraft").to_string_lossy().to_string();
+    let path = d.join("a.free-vector").to_string_lossy().to_string();
     let mut app = app();
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
     rect(&mut app);
@@ -311,7 +311,7 @@ fn native_saves_stream_into_the_file() {
     }));
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
     rect(&mut app);
-    let native = d.join("a.vectorcraft").to_string_lossy().to_string();
+    let native = d.join("a.free-vector").to_string_lossy().to_string();
     let r = app.run("file.saveAs", json!({"path": native, "compress": true})).unwrap();
     let bytes = std::fs::read(&native).unwrap();
     assert_eq!(r["bytes"], bytes.len(), "{r}");

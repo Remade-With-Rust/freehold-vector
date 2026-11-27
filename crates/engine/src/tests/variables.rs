@@ -482,7 +482,7 @@ fn a_document_with_two_text_variables_on_one_type_object_opens_unchanged() {
     let saved = s.execute("document.export", &json!({"format": "vectorcraft"})).unwrap()["dataBase64"].clone();
 
     let mut o = Session::new();
-    o.execute("document.open", &json!({"name": "two.vectorcraft", "dataBase64": saved})).unwrap();
+    o.execute("document.open", &json!({"name": "two.free-vector", "dataBase64": saved})).unwrap();
     let held: Vec<String> = o.doc().unwrap().doc.variables.bindings[&t].iter().cloned().collect();
     assert_eq!(held, ["Price", "Title"]);
     let v = o.execute("dataset.select", &json!({"name": "D"})).unwrap();

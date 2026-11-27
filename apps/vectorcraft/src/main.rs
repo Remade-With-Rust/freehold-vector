@@ -130,9 +130,9 @@ struct App {
 
 /// `vectorcraft --help`. Headless work (convert, run, MCP) is `vectorcraft-cli`'s.
 const USAGE: &str = "\
-Usage: vectorcraft [options] [files…]
+Usage: freehold-vector [options] [files…]
 
-Opens the VectorCraft desktop app with the given files.
+Opens the Freehold Vector desktop app with the given files.
 
 Options:
   --control <port>               Start the localhost JSON-lines control server on <port>
@@ -143,10 +143,10 @@ Options:
                                  (may be given more than once)
   --in-window-menus              Keep the menus inside the window on macOS
                                  (or VECTORCRAFT_IN_WINDOW_MENUS=1)
-  --new-instance                 Open the files in a new window even when VectorCraft
+  --new-instance                 Open the files in a new window even when Freehold Vector
                                  already runs (Windows and Linux)
   --safe-mode                    Start without plug-ins: none loads or runs until
-                                 VectorCraft starts normally (Help › Safe Mode); the
+                                 Freehold Vector starts normally (Help › Safe Mode); the
                                  files open in a new window, as with --new-instance
   --version                     Print the version and exit
   -h, --help                     Print this help and exit
@@ -154,8 +154,8 @@ Options:
 
 Any other argument starting with '-' is an error.
 
-Without a window (converting, scripting, the MCP server), use vectorcraft-cli:
-  vectorcraft-cli --help
+Without a window (converting, scripting, the MCP server), use freehold-vector-cli:
+  freehold-vector-cli --help
 ";
 
 /// The command line's options other than the automation roots and the control port.
@@ -190,7 +190,7 @@ fn read_command_line(
             Ok(true) => continue,
             Ok(false) => {}
             Err(e) => {
-                eprintln!("vectorcraft: {e}");
+                eprintln!("freehold-vector: {e}");
                 return Err(std::process::ExitCode::FAILURE);
             }
         }
@@ -199,7 +199,7 @@ fn read_command_line(
             "--new-instance" => new_instance = true,
             "--safe-mode" => safe_mode = true,
             "--version" => {
-                println!("vectorcraft {}", env!("CARGO_PKG_VERSION"));
+                println!("freehold-vector {}", env!("CARGO_PKG_VERSION"));
                 return Err(std::process::ExitCode::SUCCESS);
             }
             // Before anything starts, like `--version`: from a terminal or an agent's shell the app
@@ -222,13 +222,14 @@ fn read_command_line(
         }
     }
     if let Some(a) = unknown {
-        eprintln!("vectorcraft: unknown option {a}; see vectorcraft --help, or put -- before a file whose name starts with '-'");
+        eprintln!("freehold-vector: unknown option {a}; see freehold-vector --help, or put -- before a file whose name starts with '-'");
         return Err(std::process::ExitCode::FAILURE);
     }
     Ok(CommandLine { files, in_window_menus, new_instance, safe_mode })
 }
 
 fn main() -> std::process::ExitCode {
+    vectorcraft_plugins::hosting::start_with_plugins_off();
     // Windows: the update helper is a copy of this program started with `--finish-update`.
     #[cfg(windows)]
     if let Some(result) = craft_update::self_update::finish(&vectorcraft_ui_egui::UPDATE_APP, &std::env::args_os().skip(1).collect::<Vec<_>>()) {
@@ -255,7 +256,7 @@ fn main() -> std::process::ExitCode {
         None => match automation_args::env_control_port(std::env::var_os("VECTORCRAFT_CONTROL_PORT")) {
             Ok(port) => port,
             Err(e) => {
-                eprintln!("vectorcraft: {e}");
+                eprintln!("freehold-vector: {e}");
                 return std::process::ExitCode::FAILURE;
             }
         },
@@ -289,7 +290,7 @@ fn main() -> std::process::ExitCode {
     if let Some(logger) = logger {
         match log_dir().filter(|_| prefs_enabled()) {
             Some(dir) => match logger.attach_dir(&dir) {
-                Ok(path) => log::info!("VectorCraft {}, log file {}", env!("CARGO_PKG_VERSION"), path.display()),
+                Ok(path) => log::info!("Freehold Vector {}, log file {}", env!("CARGO_PKG_VERSION"), path.display()),
                 // Standard error only by now (`attach_dir` gave up on the file); unlike `eprintln!`, never panics.
                 Err(e) => log::warn!("no log file: {e}"),
             },
@@ -310,7 +311,7 @@ fn main() -> std::process::ExitCode {
             Ok(roots) => roots,
             Err(e) => {
                 log::error!("{e}");
-                eprintln!("vectorcraft: {e}");
+                eprintln!("freehold-vector: {e}");
                 return std::process::ExitCode::FAILURE;
             }
         }
@@ -444,11 +445,11 @@ fn main() -> std::process::ExitCode {
     let run = |options: eframe::NativeOptions, app_creator: eframe::AppCreator<'_>| {
         #[cfg(target_os = "linux")]
         {
-            linux_stylus::run_native("VectorCraft", options, app_creator)
+            linux_stylus::run_native("Freehold Vector", options, app_creator)
         }
         #[cfg(not(target_os = "linux"))]
         {
-            eframe::run_native("VectorCraft", options, app_creator)
+            eframe::run_native("Freehold Vector", options, app_creator)
         }
     };
     let outcome = vectorcraft_engine::guard::catch_panic(|| {
@@ -463,8 +464,21 @@ fn main() -> std::process::ExitCode {
                 // preferences (none for runs without preferences), and Safe Mode.
                 let launch_dir = prefs_path().filter(|_| prefs_enabled()).and_then(|p| Some(p.parent()?.join("Launch")));
                 let stopped = safe_mode::begin_launch(launch_dir.as_deref(), safe_mode_flag);
+                // Freehold: the person's plug-in choice (off until turned on in Preferences).
+                if let Some(file) = prefs_path().filter(|_| prefs_enabled()).and_then(|p| Some(p.parent()?.join("plug-ins-allowed.txt"))) {
+                    vectorcraft_plugins::hosting::remember_choice_in(file);
+                }
                 prefs_dir::attach_plugin_store(&mut session);
                 let mut app = VectorcraftApp::new(session, services(cc.winit_window().cloned(), cc.egui_ctx.clone()));
+                if !vectorcraft_plugins::hosting::allowed() {
+                    let stored = prefs_path()
+                        .filter(|_| prefs_enabled())
+                        .and_then(|p| std::fs::read_dir(p.parent()?.join("Plug-ins")).ok())
+                        .map_or(0, |d| d.flatten().filter(|e| e.path().extension().is_some_and(|x| x.eq_ignore_ascii_case("wasm"))).count());
+                    if stored > 0 {
+                        app.status(format!("{stored} installed plug-in(s) didn't load. {}.", vectorcraft_plugins::hosting::OFF_NOTE));
+                    }
+                }
                 app.set_startup_update_check(true);
                 load_prefs(&mut app, saved);
                 safe_mode::after_start(&mut app, stopped);
@@ -520,15 +534,15 @@ fn main() -> std::process::ExitCode {
                             ""
                         };
                         app.status(format!(
-                            "The graphics processor tried first couldn't show the window, so VectorCraft started again on {summary}{hint}"
+                            "The graphics processor tried first couldn't show the window, so Freehold Vector started again on {summary}{hint}"
                         ));
                     } else if let Some(crash) = &crash {
                         app.status(match crash {
                             gpu::Crash::Adapter { name, .. } => format!(
-                                "The last start of VectorCraft ended on {name} before its window appeared, so it started on {summary}. To try that graphics processor again, change Preferences › Performance › Graphics Processor or start with WGPU_BACKEND set"
+                                "The last start of Freehold Vector ended on {name} before its window appeared, so it started on {summary}. To try that graphics processor again, change Preferences › Performance › Graphics Processor or start with WGPU_BACKEND set"
                             ),
                             gpu::Crash::Listing => format!(
-                                "The last start of VectorCraft ended while it listed the graphics processors, so it started on {summary} with OpenGL alone. To try the other graphics backends again, change Preferences › Performance › Graphics Processor or start with WGPU_BACKEND set"
+                                "The last start of Freehold Vector ended while it listed the graphics processors, so it started on {summary} with OpenGL alone. To try the other graphics backends again, change Preferences › Performance › Graphics Processor or start with WGPU_BACKEND set"
                             ),
                         });
                     }
@@ -598,7 +612,7 @@ fn main() -> std::process::ExitCode {
     match outcome {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(e) => {
-            log::error!("VectorCraft stopped: {e}");
+            log::error!("Freehold Vector stopped: {e}");
             std::process::ExitCode::FAILURE
         }
     }
@@ -629,3 +643,18 @@ fn no_spawns() -> std::sync::RwLockReadGuard<'static, ()> {
 
 #[cfg(all(test, feature = "wgpu"))]
 mod tests;
+
+#[cfg(test)]
+mod freehold_plugins_tests {
+    /// The app can't be started in a test, so at least its first line can't go quietly.
+    #[test]
+    fn the_app_turns_plug_ins_off_before_anything_else() {
+        let source = include_str!("main.rs");
+        let main = source.find(concat!("fn main() -> ", "std::process::ExitCode {")).expect("main");
+        let off = source.find(concat!("hosting::start_with_", "plugins_off();")).expect("the line that turns plug-ins off");
+        assert!(off > main && off - main < 100, "first thing in main");
+        let choice = source.find(concat!("hosting::remember_", "choice_in(")).expect("the saved choice is read");
+        let store = source.find(concat!("prefs_dir::attach_", "plugin_store(&mut session);")).expect("the plug-in store");
+        assert!(choice < store, "the choice is read before the store loads anything");
+    }
+}

@@ -352,8 +352,8 @@ const fn reader(id: &'static str, label: &'static str, extensions: &'static [&'s
 pub const FORMATS: &[Format] = &[
     Format {
         id: "vectorcraft",
-        label: "VectorCraft",
-        extensions: &[vectorcraft_format::EXTENSION, vectorcraft_format::LEGACY_EXTENSION],
+        label: "Freehold Vector",
+        extensions: &[vectorcraft_format::EXTENSION, vectorcraft_format::OLD_EXTENSION, vectorcraft_format::LEGACY_EXTENSION],
         mime: "application/json",
         read: true,
         write: true,
@@ -456,8 +456,8 @@ pub const FORMATS: &[Format] = &[
     Format { id: "bmp", label: "BMP", extensions: &["bmp"], mime: "image/bmp", read: true, write: true, raster: true, options: BMP_OPTIONS },
     Format {
         id: "template",
-        label: "VectorCraft Template",
-        extensions: &["vctemplate"],
+        label: "Freehold Vector Template",
+        extensions: &["free-vector-template", "vctemplate"],
         mime: "application/json",
         read: true,
         write: true,
@@ -511,6 +511,7 @@ pub const FORMATS: &[Format] = &[
 
 /// Every extension `document.open` reads (the "All readable files" filter of open dialogs).
 pub const OPEN_EXTS: &[&str] = &[
+    "free-vector",
     "vectorcraft",
     "drawcraft",
     "svg",
@@ -547,6 +548,7 @@ pub const OPEN_EXTS: &[&str] = &[
     "pdd",
     "psb",
     "jxl",
+    "free-vector-template",
     "vctemplate",
     "dxf",
     "emf",
@@ -600,6 +602,7 @@ const WORD_EXTS: &[&str] = &["docx", "doc"];
 /// Every extension File → Place reads: [`OPEN_EXTS`], [`TEXT_EXTS`], [`RTF_EXTS`],
 /// [`DOCX_EXTS`] and [`DOC_EXTS`].
 pub const PLACE_EXTS: &[&str] = &[
+    "free-vector",
     "vectorcraft",
     "drawcraft",
     "svg",
@@ -636,6 +639,7 @@ pub const PLACE_EXTS: &[&str] = &[
     "pdd",
     "psb",
     "jxl",
+    "free-vector-template",
     "vctemplate",
     "dxf",
     "emf",
@@ -705,7 +709,7 @@ pub fn opens_as_other(ext: &str) -> bool {
         crate::cmd::compositefonts::EXTS,
         crate::cmd::library::LIBRARY_EXTS,
         crate::cmd::swatchlib::LIBRARY_EXTS,
-        std::slice::from_ref(&vectorcraft_doc::style_libs::STYLES_EXT),
+        &[vectorcraft_doc::style_libs::STYLES_EXT, vectorcraft_doc::style_libs::OLD_STYLES_EXT],
     ]
     .iter()
     .any(|exts| exts.contains(&ext))

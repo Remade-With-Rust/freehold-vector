@@ -28,7 +28,7 @@ mod paint;
 mod text;
 
 use nodes::SymbolDef;
-pub(crate) use nodes::{MASK_FLAGS, Reuse};
+pub(crate) use nodes::{MASK_FLAGS, OLD_MASK_FLAGS, Reuse};
 pub(crate) use output::sanitize_id;
 use output::{entity_value, latin1_refs, valid_xml_value, xml_attr_escape, xml_text};
 use text::FontUse;

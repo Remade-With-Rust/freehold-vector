@@ -344,7 +344,23 @@ pub enum Group3Error {
     /// doesn't read, such as T.4's uncompressed mode, or a row of the wrong width), or a tile is
     /// larger than [`crate::MAX_RASTER_ALLOC`] allows as RGBA.
     #[error("could not decode image: {0}")]
-    Damaged(hayro_ccitt::DecodeError),
+    Damaged(Group3Damage),
+}
+
+/// What was wrong with the data of a Group 3 TIFF ([`Group3Error::Damaged`]), in the words the
+/// reader gave before it moved to rusty_tiff (hayro-ccitt's), so a message a person saw for a
+/// file doesn't change.
+#[derive(Clone, Debug, PartialEq, thiserror::Error)]
+pub enum Group3Damage {
+    /// The data ends before a strip's or tile's last row, or a strip or tile is missing.
+    #[error("unexpected end of input")]
+    UnexpectedEof,
+    /// A tile larger than the allowance, or a run past the row's end.
+    #[error("arithmetic overflow in position calculation")]
+    Overflow,
+    /// A code the decoder doesn't read, or a row of the wrong width (hayro-ccitt's account).
+    #[error("invalid CCITT code sequence ({0})")]
+    InvalidCode(String),
 }
 
 /// The pixels of a 1-bit TIFF compressed with CCITT Group 3, which the image decoder doesn't read,
@@ -359,6 +375,109 @@ pub enum Group3Error {
 /// an error when the pixels would take more than [`crate::MAX_RASTER_ALLOC`] as RGBA, a tile is
 /// larger than that allowance, or a strip or tile can't be decoded or ends before its last row.
 pub fn group3_tiff_rgba(bytes: &[u8]) -> Option<Result<image::RgbaImage, Group3Error>> {
+    use rusty_tiff::ccitt::{Coding, Options};
+    use tiff::tags::Tag;
+    let (kind, mut d) = tiff(bytes)?;
+    let compression = d.find_tag_unsigned::<u16>(Tag::Compression).ok().flatten()?;
+    let (w, h) = d.dimensions().ok()?;
+    if kind != tiff::ColorType::Gray(1) || !matches!(compression, 2 | 3) || w == 0 || h == 0 {
+        return None;
+    }
+    // The level of a 0 bit (a white run): white when white is zero (0), black when black is zero (1).
+    let zero = match d.find_tag_unsigned::<u16>(Tag::PhotometricInterpretation).ok().flatten() {
+        Some(0) => u8::MAX,
+        Some(1) => 0,
+        _ => return None,
+    };
+    if u64::from(w) * u64::from(h) > crate::MAX_RASTER_ALLOC / 4 {
+        return Some(Err(Group3Error::TooLarge { w, h }));
+    }
+    let t4_options = d.find_tag_unsigned::<u32>(Tag::Unknown(292)).ok().flatten().unwrap_or(0);
+    let lsb_first = d.find_tag_unsigned::<u16>(Tag::FillOrder).ok().flatten() == Some(2);
+    let coding = match compression {
+        // Each row starts at a byte, with no EOL codes.
+        2 => Coding::ModifiedHuffman,
+        // Each row's tag bit says how it is coded.
+        _ if t4_options & 1 != 0 => Coding::Group3_2D,
+        _ => Coding::Group3_1D,
+    };
+    // The width and height of each strip or tile, and the tags of their offsets and byte counts.
+    let tiled = d.get_chunk_type() == tiff::decoder::ChunkType::Tile;
+    let (cw, ch, offsets, counts) = if tiled {
+        let tw = d.find_tag_unsigned::<u32>(Tag::TileWidth).ok().flatten().filter(|&v| v > 0)?;
+        let th = d.find_tag_unsigned::<u32>(Tag::TileLength).ok().flatten().filter(|&v| v > 0)?;
+        (tw, th, Tag::TileOffsets, Tag::TileByteCounts)
+    } else {
+        let rows = d.find_tag_unsigned::<u32>(Tag::RowsPerStrip).ok().flatten().filter(|&v| v > 0).map_or(h, |r| r.min(h));
+        (w, rows, Tag::StripOffsets, Tag::StripByteCounts)
+    };
+    let damaged = |e: Group3Damage| Some(Err(Group3Error::Damaged(e)));
+    // A tile is held to the allowance the image is held to; a strip is no larger than the image.
+    if u64::from(cw) * u64::from(ch) > crate::MAX_RASTER_ALLOC / 4 {
+        return damaged(Group3Damage::Overflow);
+    }
+    let offsets = d.find_tag_unsigned_vec::<u64>(offsets).ok().flatten().unwrap_or_default();
+    let counts = d.find_tag_unsigned_vec::<u64>(counts).ok().flatten().unwrap_or_default();
+    let across = w.div_ceil(cw);
+    let chunks = u64::from(across) * u64::from(h.div_ceil(ch));
+    if chunks > offsets.len().min(counts.len()) as u64 {
+        return damaged(Group3Damage::UnexpectedEof);
+    }
+    let mut gray = vec![zero; usize::try_from(u64::from(w) * u64::from(h)).ok()?];
+    let mut budget = bytes.len();
+    for (i, (&offset, &count)) in (0..chunks).zip(offsets.iter().zip(&counts)) {
+        let (x0, y0) = (u32::try_from(i % u64::from(across)).ok()? * cw, u32::try_from(i / u64::from(across)).ok()? * ch);
+        let Some(start) = usize::try_from(offset).ok().filter(|&s| s <= bytes.len()) else {
+            return damaged(Group3Damage::UnexpectedEof);
+        };
+        let len = usize::try_from(count).unwrap_or(usize::MAX).min(bytes.len() - start).min(budget);
+        budget -= len;
+        // The file ends (or its bytes run out) before the strip or tile does.
+        let cut = !usize::try_from(count).is_ok_and(|c| c <= len);
+        let data = bytes.get(start..start + len)?;
+        let data: std::borrow::Cow<[u8]> = if lsb_first { data.iter().map(|b| b.reverse_bits()).collect() } else { data.into() };
+        // A tile is coded whole; the last strip only has the image's remaining rows.
+        let rows = if tiled { ch } else { ch.min(h - y0) };
+        let stride = cw.div_ceil(8) as usize;
+        let mut options = Options::new(coding, cw).with_rows(rows);
+        // A black run's pixels are 1 bits, as libtiff writes them.
+        options.black_is_1 = true;
+        options.max_output_bytes = stride.saturating_mul(rows as usize);
+        // Fill bits before an EOL are skipped, and EOL codes are read where they are; the data
+        // ending, or six EOL codes coming, before the last row is an error.
+        let packed = match rusty_tiff::ccitt::decode(&data, &options) {
+            Ok(p) => p,
+            // Data cut short fails wherever the decoder notices: on a code it can't read as often as
+            // at the end of the data. Either way it is the end of input.
+            Err(_) if cut => return damaged(Group3Damage::UnexpectedEof),
+            // Damaged data rusty_tiff refuses: read as before (hayro-ccitt), so a fax that opened
+            // still opens the same.
+            Err(_) => return group3_tiff_rgba_hayro(bytes),
+        };
+        // The rows into the image; pixels past its right or bottom edge (a tile's padding) are dropped.
+        let visible = (w - x0).min(cw) as usize;
+        for (r, row) in packed.chunks_exact(stride).enumerate() {
+            let y = u64::from(y0) + r as u64;
+            if y >= u64::from(h) {
+                break;
+            }
+            let at = usize::try_from(y * u64::from(w) + u64::from(x0)).ok()?;
+            let out = gray.get_mut(at..at + visible)?;
+            for (x, px) in out.iter_mut().enumerate() {
+                let black = row[x / 8] & (0x80 >> (x % 8)) != 0;
+                *px = if black { u8::MAX - zero } else { zero };
+            }
+        }
+    }
+    let gray = image::GrayImage::from_raw(w, h, gray)?;
+    Some(Ok(image::DynamicImage::ImageLuma8(gray).to_rgba8()))
+}
+
+/// [`group3_tiff_rgba`] as it was before the move to rusty_tiff, with hayro-ccitt (unchanged but
+/// for the error type): for images whose data rusty_tiff refuses although the file isn't cut
+/// short. hayro-ccitt reads past codes it doesn't know, so a damaged fax it drew still opens, as
+/// it did.
+fn group3_tiff_rgba_hayro(bytes: &[u8]) -> Option<Result<image::RgbaImage, Group3Error>> {
     use hayro_ccitt::{DecodeError, DecodeSettings, DecoderContext, EncodingMode};
     use tiff::tags::Tag;
     let (kind, mut d) = tiff(bytes)?;
@@ -394,7 +513,13 @@ pub fn group3_tiff_rgba(bytes: &[u8]) -> Option<Result<image::RgbaImage, Group3E
         let rows = d.find_tag_unsigned::<u32>(Tag::RowsPerStrip).ok().flatten().filter(|&v| v > 0).map_or(h, |r| r.min(h));
         (w, rows, Tag::StripOffsets, Tag::StripByteCounts)
     };
-    let damaged = |e: DecodeError| Some(Err(Group3Error::Damaged(e)));
+    let damaged = |e: DecodeError| {
+        Some(Err(Group3Error::Damaged(match e {
+            DecodeError::UnexpectedEof => Group3Damage::UnexpectedEof,
+            DecodeError::Overflow => Group3Damage::Overflow,
+            e => Group3Damage::InvalidCode(e.to_string()),
+        })))
+    };
     // A tile is held to the allowance the image is held to; a strip is no larger than the image.
     if u64::from(cw) * u64::from(ch) > crate::MAX_RASTER_ALLOC / 4 {
         return damaged(DecodeError::Overflow);

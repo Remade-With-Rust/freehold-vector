@@ -275,6 +275,35 @@ fn cielab_images_are_refused() {
     assert!(load::raster_image(&file).err().unwrap().to_string().contains("unsupported color space"));
 }
 
+/// The checker with its `colr` box replaced by `colr`.
+fn with_colr(colr: &[u8]) -> Vec<u8> {
+    let header = super::jp2read::boxes(JP2).find_map(|(ty, data)| (ty == b"jp2h").then_some(data)).unwrap();
+    let children = super::jp2read::boxes(header)
+        .map(|(ty, data)| if ty == b"colr" { boxed(b"colr", colr) } else { boxed(ty.try_into().unwrap(), data) })
+        .collect::<Vec<_>>();
+    super::jp2read::boxes(JP2)
+        .map(|(ty, data)| if ty == b"jp2h" { boxed(b"jp2h", &children.concat()) } else { boxed(ty.try_into().unwrap(), data) })
+        .collect::<Vec<_>>()
+        .concat()
+}
+
+/// The color spaces read as hayro-jpeg2000 read them before the move to rusty_jpx: e-sRGB as
+/// sRGB; ROMM-RGB through a ProPhoto profile (it opens; the checker's primaries and white clip back
+/// to sRGB's, so its pixels can't show the profile); an enumerated space hayro didn't draw (bi-level, CMY, YCCK, a value it didn't
+/// know) is unreadable; a box with a method other than 1 and 2 is read as no box (by the channel
+/// count: RGB).
+#[test]
+fn color_spaces_read_as_before_the_move_to_rusty_jpx() {
+    assert_eq!(pixels(&with_colr(&[1, 0, 0, 0, 0, 0, 20])), COLORS, "e-sRGB");
+    let romm = pixels(&with_colr(&[1, 0, 0, 0, 0, 0, 21]));
+    assert_eq!(romm, COLORS, "ROMM-RGB opens; ProPhoto's primaries clip to sRGB's");
+    for space in [0u8, 11, 13, 99] {
+        let e = load::raster_image(&with_colr(&[1, 0, 0, 0, 0, 0, space])).err().unwrap().to_string();
+        assert!(e.contains("can't be read"), "{space}: {e}");
+    }
+    assert_eq!(pixels(&with_colr(&[7, 0, 0])), COLORS, "unknown method");
+}
+
 #[test]
 fn embedded_srgb_profile_keeps_checker_pixels() {
     let icc = vectorcraft_color::cms::icc_bytes(vectorcraft_color::cms::SRGB).unwrap();

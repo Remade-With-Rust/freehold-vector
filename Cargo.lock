@@ -4885,6 +4885,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cc69fa81cb3d73fc09c7576eadc03962c9721a3c52ea618376feae45843862a1"
 
 [[package]]
+name = "rusty_jpx"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0d7514e8cdc80a7e2210bb7052421c0f057bce2509126f724ecc0ebbfdf778fc"
+
+[[package]]
 name = "rusty_json_turbo"
 version = "0.3.2"
 source = "git+https://github.com/Remade-With-Rust/rusty_json_turbo?rev=fedea2aa8025f4d7fd4eb02ea6041fbbee4d4d34#fedea2aa8025f4d7fd4eb02ea6041fbbee4d4d34"
@@ -6564,6 +6570,7 @@ dependencies = [
  "rayon",
  "roxmltree 0.21.2",
  "rustix 1.1.6",
+ "rusty_jpx",
  "rusty_zstd",
  "serde",
  "serde_json",

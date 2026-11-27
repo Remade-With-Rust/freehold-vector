@@ -299,7 +299,7 @@ pub(crate) fn source_pixels(bytes: &[u8], width: u32, height: u32) -> Result<Vec
     } else {
         let mut d = rusty_jpeg::decode::Decoder::new(bytes);
         d.read_info().map_err(|_| Error::Malformed("embedded image dimensions"))?;
-        d.info().map(|i| (u32::from(i.width), u32::from(i.height))).ok_or(Error::Malformed("embedded image dimensions"))
+        jpeg_takes(&d).map(|i| (u32::from(i.width), u32::from(i.height))).ok_or(Error::Malformed("embedded image dimensions"))
     }?;
     if dimensions != (width, height) || width == 0 || height == 0 {
         return Err(Error::Malformed("embedded source and bitmap dimensions differ"));
@@ -309,8 +309,8 @@ pub(crate) fn source_pixels(bytes: &[u8], width: u32, height: u32) -> Result<Vec
     }
     match jpeg_rgba(bytes, MAX_PIXELS * 8) {
         Ok(px) => return Ok(px),
-        // Damaged entropy-coded data, which rusty_jpeg refuses and zune-jpeg (`image`) conceals:
-        // decoded by `image`, as before.
+        // A bad Huffman code (which rusty_jpeg 0.4.7 refused and zune-jpeg, `image`, conceals) or
+        // data that still ends early: decoded by `image`, as before.
         Err(None) => {}
         Err(Some(e)) => return Err(e),
     }
@@ -327,18 +327,43 @@ pub(crate) fn source_pixels(bytes: &[u8], width: u32, height: u32) -> Result<Vec
     Ok(decoded.into_rgba8().into_raw())
 }
 
+/// The header of a JPEG decoded here, once `read_info` has succeeded: the layouts rusty_jpeg 0.4.7
+/// decoded, plus arithmetic coding at 8 bits. 12-bit DCT, wide lossless colour and two-component
+/// lossless stay refused, as with 0.4.7 (rusty_jpeg 0.4.14 decodes them with two bytes a sample,
+/// which [`jpeg_rgba`] would misread); lossless grey is read as before.
+fn jpeg_takes(d: &rusty_jpeg::decode::Decoder<&[u8]>) -> Option<rusty_jpeg::decode::ImageInfo> {
+    let frame = d.frame_header()?;
+    if frame.precision > 8 && (frame.coding_process != rusty_jpeg::decode::CodingProcess::Lossless || frame.components != 1) {
+        return None;
+    }
+    d.info()
+}
+
 /// A JPEG's pixels as 8-bit RGBA, decoded by rusty_jpeg (Remade With Rust) within `max_bytes`,
 /// converted as the `image` crate converted them: grey to grey RGB, CMYK and YCCK without a
-/// profile. A file cut short (often only its end-of-image marker is missing) gives what was
-/// decoded. `Err(None)` for damaged entropy-coded data (a bad Huffman code, or data that still
-/// ends early), which the caller hands to `image`.
+/// profile. A file cut short (often only its end-of-image marker is missing), a scan that ends
+/// early and stray bytes between segments give what rusty_jpeg decoded, as with 0.4.7.
+/// `Err(None)` for a bad Huffman code in the entropy-coded data (0.4.7 refused it; 0.4.9 and later
+/// repair it and say so) and for data that still ends early, which the caller hands to `image`;
+/// other damage 0.4.7 refused (restart markers out of step, a bad arithmetic code, a component
+/// with no scan) is still refused.
 fn jpeg_rgba(bytes: &[u8], max_bytes: u64) -> Result<Vec<u8>, Option<Error>> {
-    use rusty_jpeg::decode::{Decoder, Error as JpegError, PixelFormat};
-    let run = |data: &[u8]| {
+    use rusty_jpeg::decode::{Decoder, Error as JpegError, PixelFormat, Warning};
+    let run = |data: &[u8]| -> Result<(Vec<u8>, PixelFormat), JpegError> {
         let mut d = Decoder::new(data);
+        d.read_info()?;
+        let info = jpeg_takes(&d).ok_or(JpegError::Format("JPEG layout not read here".into()))?;
         d.set_max_decoding_buffer_size(usize::try_from(max_bytes).unwrap_or(usize::MAX));
         let px = d.decode()?;
-        d.info().map(|i| (px, i.pixel_format)).ok_or(JpegError::Format("JPEG without a frame".into()))
+        let warnings = d.warnings();
+        if warnings.contains(&Warning::BadHuffmanCode) {
+            // rusty_jpeg's own words for it in strict mode, and 0.4.7's.
+            return Err(JpegError::Format("failed to decode huffman code".into()));
+        }
+        if warnings.iter().any(|w| !matches!(w, Warning::Truncated | Warning::SegmentEndedEarly | Warning::ExtraneousBytes)) {
+            return Err(JpegError::Format("damaged JPEG data".into()));
+        }
+        Ok((px, info.pixel_format))
     };
     let decoded = match run(bytes) {
         Err(JpegError::UnexpectedEof) => run(&[bytes, &[0xFF, 0xD9][..]].concat()),

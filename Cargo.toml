@@ -89,8 +89,9 @@ wat = "1.228"
 vello_cpu = { version = "0.2", default-features = false, features = ["std", "png", "u8_pipeline", "f32_pipeline"] }
 # PNG, JPEG, GIF and WebP are read and written by the Remade With Rust codecs below, through
 # vectorcraft-picture; `image` keeps TIFF, BMP and TGA and the pixel container, and its JPEG decoder
-# (zune-jpeg, also in the tree through krilla, hayro and tiff) only for JPEGs with damaged data,
-# which rusty_jpeg refuses and zune-jpeg still shows. (Its PNG codec is still compiled into the
+# (zune-jpeg, also in the tree through krilla, hayro and tiff) only for JPEGs with a bad Huffman
+# code, which rusty_jpeg 0.4.7 refused and zune-jpeg still shows (0.4.9+ repair them;
+# vectorcraft-picture sends them on as before). (Its PNG codec is still compiled into the
 # desktop app: eframe and arboard turn it on.)
 image = { version = "0.25", default-features = false, features = ["jpeg", "tiff", "bmp", "tga"] }
 # Remade With Rust picture codecs (pure Rust, MIT OR Apache-2.0): rusty_png has image-png 0.17's
@@ -99,8 +100,10 @@ rusty_png = "0.3.2"
 rusty_gif = { version = "0.1.2", default-features = false, features = ["std", "raii_no_panic", "color_quant"] }
 rusty_webp = "0.1.3"
 # rusty_jpeg is jpeg-decoder + jpeg-encoder in one crate, (MIT OR Apache-2.0) AND IJG: NOTICE carries
-# the IJG acknowledgement. 0.4.7: decode at parity with zune-jpeg (Remade-With-Rust/remade_ffmpeg_rs#48).
-rusty_jpeg = "0.4.7"
+# the IJG acknowledgement. 0.4.7: decode at parity with zune-jpeg (Remade-With-Rust/remade_ffmpeg_rs#48);
+# 0.4.14 recovers damaged files and says what it repaired (`vectorcraft_picture::jpeg_damage` keeps
+# 0.4.7's choices: what it read past stays, a bad Huffman code goes to zune-jpeg, the rest is refused).
+rusty_jpeg = "0.4.14"
 # Without `text` and the system fonts (fontdb, harfrust and skrifa, at other versions than ours):
 # SVG import reads `<text>` from the XML itself and never gives usvg a font. A test of the SVG
 # crate turns `text` on.

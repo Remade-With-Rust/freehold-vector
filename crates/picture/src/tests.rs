@@ -215,6 +215,148 @@ fn damaged_jpegs_still_open() {
     }
 }
 
+/// A 64×64 colour gradient as JPEG, with a restart marker after every MCU when `restart`.
+fn gradient_jpeg(restart: bool) -> Vec<u8> {
+    let rgb: Vec<u8> = (0..64u32).flat_map(|y| (0..64u32).flat_map(move |x| [(x * 4) as u8, (y * 4) as u8, ((x + y) * 2) as u8])).collect();
+    let mut out = Vec::new();
+    let mut enc = rusty_jpeg::encode::Encoder::new(&mut out, 90);
+    if restart {
+        enc.set_restart_interval(1);
+    }
+    enc.encode(&rgb, 64, 64, rusty_jpeg::encode::ColorType::Rgb).unwrap();
+    out
+}
+
+/// Offsets of the first SOS marker and of the first byte of its entropy-coded data.
+fn first_scan(j: &[u8]) -> (usize, usize) {
+    let sos = j.windows(2).position(|w| w == [0xFF, 0xDA]).unwrap();
+    (sos, sos + 2 + usize::from(u16::from_be_bytes([j[sos + 2], j[sos + 3]])))
+}
+
+/// rusty_jpeg 0.4.14 on its own (it recovers by default): its pixels and what it repaired.
+fn rusty_alone(data: &[u8]) -> (Vec<u8>, Vec<rusty_jpeg::decode::Warning>) {
+    let mut dec = rusty_jpeg::decode::Decoder::new(data);
+    let px = dec.decode().expect("rusty_jpeg recovers it");
+    (px, dec.warnings().to_vec())
+}
+
+/// rusty_jpeg 0.4.7 refused entropy-coded data with a bad Huffman code, which zune-jpeg (`image`)
+/// conceals: such a file still opens, through `image`, as zune-jpeg draws it, though rusty_jpeg
+/// 0.4.9 and later recover it themselves. A size limit is not bypassed by that fallback.
+#[test]
+fn a_jpeg_with_a_bad_huffman_code_opens_through_image_as_with_0_4_7() {
+    use rusty_jpeg::decode::{Decoder, Warning};
+    let whole = gradient_jpeg(false);
+    let (_, data) = first_scan(&whole);
+    let damaged = (data + 4..whole.len() - 2)
+        .map(|i| {
+            let mut d = whole.clone();
+            d[i] ^= 0x10;
+            d
+        })
+        .find(|d| {
+            let mut dec = Decoder::new(&d[..]);
+            let bad_code = dec.decode().is_ok() && dec.warnings().contains(&Warning::BadHuffmanCode);
+            bad_code && image::load_from_memory_with_format(d, ImageFormat::Jpeg).is_ok()
+        })
+        .expect("a copy with a bad Huffman code that zune-jpeg reads");
+    let mut dec = Decoder::new(&damaged[..]);
+    dec.decode().unwrap();
+    assert!(damaged_jpeg(&jpeg_damage(&dec).unwrap_err()));
+    let img = load(&damaged).unwrap();
+    assert_eq!((img.width(), img.height()), (64, 64));
+    // zune-jpeg's picture, not rusty_jpeg's repair of it.
+    assert_eq!(img, image::load_from_memory_with_format(&damaged, ImageFormat::Jpeg).unwrap());
+    let mut limits = Limits::default();
+    limits.max_image_height = Some(63);
+    assert!(decode(&damaged, &limits).is_err());
+}
+
+/// What rusty_jpeg 0.4.7 read past (a file cut short, through the end-of-image retry; stray bytes
+/// between segments, silently) stays with rusty_jpeg: not refused, not sent to zune-jpeg.
+#[test]
+fn a_jpeg_cut_short_or_with_stray_bytes_stays_with_rusty_jpeg_as_with_0_4_7() {
+    use rusty_jpeg::decode::Warning;
+    let whole = gradient_jpeg(false);
+    let image = load(&whole).unwrap();
+    // Only the end-of-image marker missing: the same picture.
+    let no_eoi = &whole[..whole.len() - 2];
+    assert!(rusty_alone(no_eoi).1.contains(&Warning::Truncated));
+    assert_eq!(load(no_eoi).unwrap(), image);
+    // Cut in the middle of the scan: opens at full size, as rusty_jpeg decodes it.
+    let (sos, data) = first_scan(&whole);
+    let cut = &whole[..data + (whole.len() - data) / 2];
+    let (px, warnings) = rusty_alone(cut);
+    assert!(warnings.contains(&Warning::Truncated));
+    let picture = load(cut).unwrap();
+    assert_eq!((picture.width(), picture.height()), (64, 64));
+    assert_eq!(picture.as_bytes(), &px[..]);
+    // Bytes between two segments: skipped, the same picture.
+    let stray = [&whole[..sos], &[0x5A; 16][..], &whole[sos..]].concat();
+    assert!(rusty_alone(&stray).1.contains(&Warning::ExtraneousBytes));
+    assert_eq!(load(&stray).unwrap(), image);
+}
+
+/// Restart markers out of step: rusty_jpeg 0.4.14 resynchronises, 0.4.7 refused the picture, and
+/// so does VectorCraft still (only a bad Huffman code goes to zune-jpeg).
+#[test]
+fn a_jpeg_with_restart_markers_out_of_step_is_refused_as_with_0_4_7() {
+    let mut swapped = gradient_jpeg(true);
+    let (_, data) = first_scan(&swapped);
+    let rst: Vec<usize> = (data..swapped.len() - 1).filter(|&i| swapped[i] == 0xFF && (0xD0..=0xD7).contains(&swapped[i + 1])).take(2).collect();
+    assert_eq!(rst.len(), 2);
+    swapped.swap(rst[0] + 1, rst[1] + 1);
+    assert!(rusty_alone(&swapped).1.contains(&rusty_jpeg::decode::Warning::RestartMarkerMismatch));
+    assert!(load(&swapped).is_err());
+}
+
+/// A 12-bit DCT frame stays refused, with no size, colour type or component count (rusty_jpeg
+/// 0.4.14 decodes such a file with two bytes a sample, which the 8-bit pictures here would
+/// misread), as with 0.4.7.
+#[test]
+fn a_twelve_bit_jpeg_is_refused_as_with_0_4_7() {
+    // The gradient's frame header as extended sequential (SOF1) at 12 bits a sample.
+    let mut twelve = gradient_jpeg(false);
+    let sof = twelve.windows(2).position(|w| w == [0xFF, 0xC0]).unwrap();
+    twelve[sof + 1] = 0xC1;
+    twelve[sof + 4] = 12;
+    let mut dec = rusty_jpeg::decode::Decoder::new(&twelve[..]);
+    if dec.read_info().is_ok() {
+        assert_eq!(dec.frame_header().map(|f| f.precision), Some(12));
+        assert!(jpeg_takes(&dec).is_err());
+    }
+    assert!(dimensions(&twelve).is_err());
+    assert!(color_type(&twelve).is_err());
+    assert!(load(&twelve).is_err());
+    assert_eq!(jpeg_components(&twelve), None);
+}
+
+/// A four-channel JPEG whose data has a bad Huffman code gives no inks (0.4.7 refused it there
+/// too); an intact one and one only missing its end-of-image marker give the same inks.
+#[test]
+fn a_damaged_cmyk_jpeg_gives_no_inks_as_with_0_4_7() {
+    use rusty_jpeg::decode::{Decoder, Warning};
+    let cmyk: Vec<u8> = (0..48u32).flat_map(|y| (0..64u32).flat_map(move |x| [(x * 4) as u8, (y * 5) as u8, ((x ^ y) * 3) as u8, 40])).collect();
+    let mut whole = Vec::new();
+    rusty_jpeg::encode::Encoder::new(&mut whole, 85).encode(&cmyk, 64, 48, rusty_jpeg::encode::ColorType::Cmyk).unwrap();
+    let inks = jpeg_inks(&whole, u64::MAX).expect("an intact CMYK JPEG gives inks");
+    assert_eq!((inks.0, inks.1), (64, 48));
+    assert_eq!(jpeg_inks(&whole[..whole.len() - 2], u64::MAX), Some(inks), "missing EOI");
+    let (sos, _) = first_scan(&whole);
+    let damaged = (sos + 20..whole.len() - 2)
+        .map(|i| {
+            let mut d = whole.clone();
+            d[i] ^= 0x10;
+            d
+        })
+        .find(|d| {
+            let mut dec = Decoder::new(&d[..]);
+            dec.decode().is_ok() && dec.warnings().contains(&Warning::BadHuffmanCode)
+        })
+        .unwrap();
+    assert_eq!(jpeg_inks(&damaged, u64::MAX), None);
+}
+
 /// CMYK inks come back as written (Adobe's inverted storage undone), and a CMYK JPEG decodes to
 /// RGB like image's.
 #[test]

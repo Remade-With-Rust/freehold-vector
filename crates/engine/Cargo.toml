@@ -13,10 +13,10 @@ default = ["bundled-fonts", "heif"]
 # The fonts vectorcraft-text bundles (see its `bundled-fonts`). Embedders that supply every font at
 # run time (`vectorcraft_text::FontDb::add_font`) build with `default-features = false`.
 bundled-fonts = ["vectorcraft-text/bundled-fonts"]
-# HEIC and HEIF images open and place, decoded by heic-rs (an HEVC decoder). A build without this
-# feature still recognizes the files and refuses them with a message. The apps list it beside
-# `bundled-fonts`.
-heif = ["dep:heic-rs", "dep:rayon"]
+# HEIC and HEIF images open and place, decoded by rff-format-heif (Remade With Rust: HEIF items
+# over the rusty_h265 HEVC decoder). A build without this feature still recognizes the files and
+# refuses them with a message. The apps list it beside `bundled-fonts`.
+heif = ["dep:rff-format-heif", "dep:rff-core"]
 
 [dependencies]
 vectorcraft-picture = { workspace = true }
@@ -49,8 +49,9 @@ jxl-grid = { workspace = true }
 # Rust, Apache-2.0, no dependencies); cut short or damaged files decode as OpenJPEG decodes them
 # with strict mode off (`allow_truncated`).
 rusty_jpx = "0.1.2"
-# Pure Rust, no unsafe; pinned at the version photocraft-heif uses.
-heic-rs = { version = "=0.1.4", default-features = false, features = ["std"], optional = true }
+# Remade With Rust HEIF reader (Apache-2.0) and the error type it returns.
+rff-format-heif = { version = "0.9.8", optional = true }
+rff-core = { version = "0.9.8", optional = true }
 flate2 = { workspace = true }
 chrono = { workspace = true }
 # The XML parts of Word documents placed as type (place/docx.rs).
@@ -67,11 +68,6 @@ log = { workspace = true }
 # Cargo.lock (tempfile, ui-egui), so this adds no new crate.
 [target.'cfg(unix)'.dependencies]
 rustix = { workspace = true, features = ["std", "process"] }
-
-# The tiles of a HEIC photo decode in parallel on native; wasm stays single-threaded.
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-heic-rs = { version = "=0.1.4", default-features = false, features = ["std", "parallel"], optional = true }
-rayon = { version = "1.12", optional = true }
 
 [dev-dependencies]
 vectorcraft-affinity = { workspace = true, features = ["synth"] }

@@ -2298,15 +2298,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
-name = "heic-rs"
-version = "0.1.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8883c3bfa6b4ff19a40e52a6dc051c5612cbe21bf408fc6d4875e8dfd777cb66"
-dependencies = [
- "rayon",
-]
-
-[[package]]
 name = "hermit-abi"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4670,6 +4661,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "rff-core"
+version = "0.9.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b923fa00e7926cbd15923addb40d440cba0badcaf41e06d9e8d7aa9c4f9fc643"
+dependencies = [
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "rff-format"
+version = "0.9.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fcf79b07eb37ba8f000b14e33b46ccd43222b7e9b5a24f6fa3aa2251359590a1"
+dependencies = [
+ "rff-core",
+]
+
+[[package]]
+name = "rff-format-heif"
+version = "0.9.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "39cd03f2c94f64c8b11990b83e3c392ee0f20585ee79f340a58ffae2ec05d37a"
+dependencies = [
+ "rff-core",
+ "rff-format",
+ "rusty_h265",
+]
+
+[[package]]
 name = "rgb"
 version = "0.8.53"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4877,6 +4897,21 @@ checksum = "b49bf1fd4ce01cfaaaf079864bc3d2ea7f0459273d8012baf5601cbc8bd1df1e"
 dependencies = [
  "weezl 0.1.12",
 ]
+
+[[package]]
+name = "rusty_h265"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5fe9b11c0ecb0d8bb33a5ae2353dfda9a373f1bd1d4790786c2b320a86e85ea1"
+dependencies = [
+ "rusty_h265-accel",
+]
+
+[[package]]
+name = "rusty_h265-accel"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "be4ea69dc27acb7aec92a262fbc09ea14b2533d11e05bcd085732c40d31e1a3f"
 
 [[package]]
 name = "rusty_jpeg"
@@ -6561,7 +6596,6 @@ dependencies = [
  "craft-proof",
  "crc32fast",
  "flate2",
- "heic-rs",
  "image",
  "jxl-color",
  "jxl-grid",
@@ -6569,7 +6603,8 @@ dependencies = [
  "kurbo 0.13.1",
  "log",
  "proptest",
- "rayon",
+ "rff-core",
+ "rff-format-heif",
  "roxmltree 0.21.2",
  "rustix 1.1.6",
  "rusty_jpx",

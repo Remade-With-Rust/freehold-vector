@@ -285,11 +285,12 @@ fn ccitt_group3_tiffs_open_and_place_with_their_pixels() {
 }
 
 /// A Group 3 TIFF whose pixels would take more than the decoding allowance as RGBA is refused as
-/// too large to draw, without a panic at 2^31 × 2^31 pixels too. One whose data ends inside a row,
-/// or after a whole row before the strip's last, is refused as damaged, and so is one whose tiles
-/// are wider than the allowance.
+/// too large to draw, without a panic at 2^31 × 2^31 pixels too, and so is one whose tiles are
+/// wider than the allowance. One whose data ends inside a row, or after a whole row before the
+/// strip's last, opens as libtiff reads it (rusty_tiff's lenient mode): the rows before the end
+/// as coded, white after it.
 #[test]
-fn ccitt_group3_tiffs_too_large_or_cut_short_are_refused() {
+fn ccitt_group3_tiffs_too_large_are_refused_and_cut_short_open_in_part() {
     // ImageWidth (the directory's first entry, its value at offset 18), ImageLength (the second, at
     // 30) and RowsPerStrip (the eighth, at 102).
     for (width, height) in [(70u32, 1u32 << 30), (1 << 31, 1 << 31)] {
@@ -300,20 +301,25 @@ fn ccitt_group3_tiffs_too_large_or_cut_short_are_refused() {
         let e = raster_image(&big).err().expect("refused");
         assert!(e.to_string().contains(&format!("an image of {width} × {height} pixels is too large to draw")), "{e}");
     }
+    // White is zero: a black run's pixel is 0, white 255.
+    let level = |rows: &[Vec<bool>]| -> Vec<u8> { rows.concat().iter().map(|&black| if black { 0 } else { 255 }).collect() };
+    let gray = |file: &[u8]| image::load_from_memory(&raster_image(file).expect("opens in part").blob.bytes).unwrap().to_luma8().into_raw();
     let mut short = group3_tiff(3, 0, 7);
     short.truncate(short.len() - 6);
-    let e = raster_image(&short).err().expect("refused");
-    assert!(e.to_string().contains("could not decode image: unexpected end of input"), "{e}");
+    let got = gray(&short);
+    let rows = fax_picture();
+    assert_eq!(got.len(), 70 * 7);
+    assert_eq!(got[..70 * 6], level(&rows[..6])[..], "the rows before the end, as coded");
     // Compression 2 rows start at a byte, so the strip of the first six rows is where the strip of
     // seven starts. StripByteCounts (the ninth entry, its value at offset 114) gives the six rows'.
     let (mut seven, six) = (group3_tiff(2, 0, 7), group3_tiff(2, 0, 6));
     seven[114..118].copy_from_slice(&six[114..118]);
     assert_eq!(seven[30..34], 7u32.to_le_bytes(), "ImageLength");
     assert_eq!(seven[78..82], six[78..82], "StripOffsets (the sixth entry, at offset 78)");
-    let e = raster_image(&seven).err().expect("refused");
-    assert!(e.to_string().contains("could not decode image: unexpected end of input"), "{e}");
+    let got = gray(&seven);
+    assert_eq!(got[..70 * 6], level(&rows[..6])[..], "the six rows the strip holds");
+    assert!(got[70 * 6..].iter().all(|&v| v == 255), "the seventh row is white");
     // A tile wider than the allowance: TileWidth (the eighth entry, its value at offset 102).
-    let rows = fax_picture();
     let g = vectorcraft_testkit::tiff::Group3 {
         rows: &rows,
         compression: 3,

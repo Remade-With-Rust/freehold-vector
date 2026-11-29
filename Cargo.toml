@@ -123,9 +123,9 @@ rusty_zstd = "0.5.1"
 # say). The PDF reader's hayro-syntax uses the same version.
 hayro-ccitt = "0.3"
 # Remade With Rust TIFF codec (pure Rust, Apache-2.0), for its CCITT decoder alone: 1-bit TIFFs
-# compressed with CCITT Group 3, which `tiff` doesn't read (vectorcraft-doc; hayro-ccitt above
-# reads the damaged ones it refuses). Without `jpeg`.
-rusty_tiff = { version = "0.1.9", default-features = false }
+# compressed with CCITT Group 3, which `tiff` doesn't read (vectorcraft-doc), damaged ones read
+# leniently as libtiff 4.7 reads them. Without `jpeg`.
+rusty_tiff = { version = "0.1.13", default-features = false }
 # Substring search for the EPS reader's PostScript `search`.
 memchr = "2"
 # The WHATWG Encoding Standard's legacy encodings: names in legacy .ai files read in the code page

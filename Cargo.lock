@@ -4922,12 +4922,12 @@ dependencies = [
 
 [[package]]
 name = "rusty_tiff"
-version = "0.1.9"
+version = "0.1.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b42486193d4b253b64c62ad780500e13a6c0a851fc9186180222db8eb54bd166"
+checksum = "7d286c7680236306e5f27907d135cdf01dcc11f3551f31d874e9a7fe08353156"
 dependencies = [
  "bytemuck",
- "flate2",
+ "rusty_zlib",
 ]
 
 [[package]]
@@ -6518,7 +6518,6 @@ name = "vectorcraft-doc"
 version = "0.23.0"
 dependencies = [
  "chrono",
- "hayro-ccitt",
  "image",
  "kurbo 0.13.1",
  "proptest",

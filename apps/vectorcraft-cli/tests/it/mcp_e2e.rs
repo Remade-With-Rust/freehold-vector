@@ -6,7 +6,7 @@ use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use serde_json::{Value, json};
 use vectorcraft_testkit::raster::Image;
 
-const BIN: &str = env!("CARGO_BIN_EXE_vectorcraft-cli");
+const BIN: &str = env!("CARGO_BIN_EXE_freehold-vector-cli");
 
 struct Mcp {
     child: Child,
@@ -23,7 +23,7 @@ impl Mcp {
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
-            .expect("spawn vectorcraft-cli");
+            .expect("spawn freehold-vector-cli");
         let stdin = child.stdin.take();
         let stdout = BufReader::new(child.stdout.take().unwrap());
         Self { child, stdin, stdout, next: 1 }
@@ -69,7 +69,7 @@ impl Mcp {
         self.tool_json("run_command", json!({"command": command, "params": params}))
     }
     fn document(&mut self) -> Value {
-        let v = self.request("resources/read", json!({"uri": "vectorcraft://document/json"}));
+        let v = self.request("resources/read", json!({"uri": "freehold-vector://document/json"}));
         serde_json::from_str(v["result"]["contents"][0]["text"].as_str().unwrap()).unwrap()
     }
     fn art_count(&mut self) -> usize {
@@ -80,7 +80,7 @@ impl Mcp {
         let v =
             self.request("initialize", json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "e2e", "version": "0"}}));
         let r = &v["result"];
-        assert_eq!(r["serverInfo"]["name"], "vectorcraft");
+        assert_eq!(r["serverInfo"]["name"], "freehold-vector");
         assert!(r["protocolVersion"].is_string());
         assert!(r["capabilities"]["tools"].is_object());
         self.notify("notifications/initialized");
@@ -208,7 +208,7 @@ fn export_formats_and_reopen() {
     let original = m.document();
     let n = m.art_count();
 
-    let dc = tmp("e2e.vectorcraft");
+    let dc = tmp("e2e.free-vector");
     let svg = tmp("e2e.svg");
     let pdf = tmp("e2e.pdf");
     let png = tmp("e2e.png");
@@ -231,7 +231,7 @@ fn export_formats_and_reopen() {
     assert!(docs.is_object());
 
     // save_file writes the native format to a new path and it loads.
-    let saved = tmp("saved.vectorcraft");
+    let saved = tmp("saved.free-vector");
     m.tool("save_file", json!({"path": saved}));
     let d = vectorcraft_testkit::format::load(&std::fs::read(&saved).unwrap()).unwrap();
     vectorcraft_testkit::invariants::check_document(&d).unwrap();

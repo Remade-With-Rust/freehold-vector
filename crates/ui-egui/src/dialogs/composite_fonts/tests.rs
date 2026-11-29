@@ -125,7 +125,7 @@ fn the_menu_item_shows_with_east_asian_options() {
 fn composite_fonts_go_through_files() {
     let dir = std::env::temp_dir().join(format!("vc-composite-fonts-ui-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let file = dir.join("fonts.vccomposite").to_string_lossy().to_string();
+    let file = dir.join("fonts.free-vector-composite").to_string_lossy().to_string();
     let (saved, picked) = (file.clone(), file.clone());
     let services = crate::Services {
         pick_save: Some(Box::new(move |_: &FilePick| Some(saved.clone()))),

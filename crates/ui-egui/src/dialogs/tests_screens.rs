@@ -1048,7 +1048,7 @@ fn a_preset_with_empty_folders_exports_into_the_folder() {
 fn export_preset_and_import_preset_go_through_files() {
     let dir = temp_folder("preset-files");
     std::fs::create_dir_all(&dir).unwrap();
-    let file = dir.join("pack.vcexportpresets").to_string_lossy().to_string();
+    let file = dir.join("pack.free-vector-export-presets").to_string_lossy().to_string();
     let (saved_to, picked) = (file.clone(), file.clone());
     let suggested = Rc::new(RefCell::new(vec![]));
     let shown = suggested.clone();
@@ -1070,7 +1070,7 @@ fn export_preset_and_import_preset_go_through_files() {
     };
     assert_eq!(export_for_screens::export_preset(&mut app, "Pack").unwrap(), file);
     // The save panel suggests the preset's name, not the document's.
-    assert_eq!(*suggested.borrow(), ["Pack.vcexportpresets"]);
+    assert_eq!(*suggested.borrow(), ["Pack.free-vector-export-presets"]);
     app.run("document.exportPresets.delete", json!({"name": "Pack"})).unwrap();
     frame(&mut app);
     assert_eq!(names(&app), ["Logo Package", "Print-Ready PDF"]);
@@ -1094,10 +1094,10 @@ fn export_preset_and_import_preset_go_through_files() {
 #[test]
 fn an_exported_preset_file_is_named_after_the_preset() {
     let name = export_for_screens::preset_file_name;
-    assert_eq!(name("Logo Package 2"), "Logo Package 2.vcexportpresets");
-    assert_eq!(name("Print-Ready PDF"), "Print-Ready PDF.vcexportpresets");
-    assert_eq!(name("Web/App: v1.2"), "Web-App- v1-2.vcexportpresets");
-    assert_eq!(name("CON"), "CON-.vcexportpresets");
+    assert_eq!(name("Logo Package 2"), "Logo Package 2.free-vector-export-presets");
+    assert_eq!(name("Print-Ready PDF"), "Print-Ready PDF.free-vector-export-presets");
+    assert_eq!(name("Web/App: v1.2"), "Web-App- v1-2.free-vector-export-presets");
+    assert_eq!(name("CON"), "CON-.free-vector-export-presets");
 }
 
 /// A preset saved with the mobile or density rows (as the Asset Export panel saves one) sets the
@@ -1168,7 +1168,7 @@ fn preset_files_ask_off_the_ui_thread() {
     app.run("document.exportPresets.save", json!({"name": "Pack", "settings": {"formats": [{"format": "svg"}]}})).unwrap();
     let dir = temp_folder("preset-sheets");
     std::fs::create_dir_all(&dir).unwrap();
-    let file = dir.join("pack.vcexportpresets");
+    let file = dir.join("pack.free-vector-export-presets");
     std::fs::write(&file, app.run("document.exportPresets.export", json!({"names": ["Pack"]})).unwrap()["data"].as_str().unwrap()).unwrap();
     let file = file.to_string_lossy().to_string();
     let names = |app: &VectorcraftApp| app.session.prefs.screen_export_presets.iter().map(|p| p.name.clone()).collect::<Vec<_>>();
@@ -1176,11 +1176,11 @@ fn preset_files_ask_off_the_ui_thread() {
     let ctx = egui::Context::default();
     let doc = app.session.active().unwrap().uid;
     asset_export::preset(&mut app, &ctx, doc, PresetPick::Export("Pack".into()));
-    assert!(matches!(shown.requests().as_slice(), [PickRequest::Save(p)] if p.name == "Pack.vcexportpresets"), "{:?}", shown.requests());
+    assert!(matches!(shown.requests().as_slice(), [PickRequest::Save(p)] if p.name == "Pack.free-vector-export-presets"), "{:?}", shown.requests());
     assert!(written.borrow().is_empty() && app.ui.status.is_empty(), "{}", app.ui.status);
-    shown.answer(&["/presets/pack.vcexportpresets"]);
+    shown.answer(&["/presets/pack.free-vector-export-presets"]);
     poll(&mut app);
-    assert_eq!(*written.borrow(), ["/presets/pack.vcexportpresets"], "{}", app.ui.status);
+    assert_eq!(*written.borrow(), ["/presets/pack.free-vector-export-presets"], "{}", app.ui.status);
     asset_export::preset(&mut app, &ctx, doc, PresetPick::Import);
     assert!(matches!(shown.requests().as_slice(), [PickRequest::Open(_)]), "{:?}", shown.requests());
     assert_eq!(names(&app), ["Pack"]);

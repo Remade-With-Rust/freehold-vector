@@ -293,7 +293,7 @@ mod tests {
     fn import_and_export_go_through_files() {
         let dir = std::env::temp_dir().join(format!("vc-flattener-ui-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let file = dir.join("mine.vcflattener").to_string_lossy().to_string();
+        let file = dir.join("mine.free-vector-flattener").to_string_lossy().to_string();
         let picked = file.clone();
         let services = crate::Services {
             pick_save: Some(Box::new(move |_: &crate::FilePick| Some(picked.clone()))),

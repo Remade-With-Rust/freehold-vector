@@ -227,7 +227,7 @@ fn a_saved_document_exports_under_its_file_name() {
     s.execute("file.info", &json!({"title": "Logo: final version"})).unwrap();
     let dir = std::env::temp_dir().join(format!("vc-screens-filename-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    s.execute("document.save", &json!({"path": dir.join("my-logo.vectorcraft").to_string_lossy()})).unwrap();
+    s.execute("document.save", &json!({"path": dir.join("my-logo.free-vector").to_string_lossy()})).unwrap();
     for (p, name) in [
         (json!({"name": "<filename>__<name>", "formats": [{"format": "png"}]}), "my-logo__Artboard 1.png"),
         (json!({"fullDocument": true, "formats": [{"format": "png"}]}), "my-logo.png"),

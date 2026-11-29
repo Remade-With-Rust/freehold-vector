@@ -659,7 +659,7 @@ fn libraries_are_kept_in_files_across_sessions() {
     assert_eq!(run(&mut u, "library.list", json!({}))["libraries"], json!([]), "deleting removes the file");
     // A damaged file is skipped.
     std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("Bad.vclibrary"), b"{not json").unwrap();
+    std::fs::write(dir.join("Bad.free-vector-library"), b"{not json").unwrap();
     let mut v = session();
     v.libraries.set_dir(Some(dir.to_string_lossy().to_string()));
     assert_eq!(run(&mut v, "library.list", json!({}))["libraries"], json!([]));
@@ -899,7 +899,7 @@ fn a_library_is_exported_and_imported() {
     let placed = run(&mut s, "library.use", json!({"library": id, "kind": "graphic", "item": "Logo", "center": [50, 50]}));
     assert_eq!(placed["ids"].as_array().unwrap().len(), 1);
     // Not a library file.
-    let swatches = json!({"format": "vcswatches", "name": "S"}).to_string();
+    let swatches = json!({"format": "free-vector-swatches", "name": "S"}).to_string();
     for bad in [json!({"data": "{not json"}), json!({"data": "[1, 2]"}), json!({"data": swatches}), json!({"dataBase64": "%%"}), json!({})] {
         assert!(s.execute("library.import", &bad).is_err(), "{bad}");
     }
@@ -960,14 +960,14 @@ fn a_library_of_one_repeated_name_imports_numbered() {
 #[test]
 fn a_library_is_exported_to_a_file_and_imported_from_it() {
     let dir = vectorcraft_testkit::temp_dir("library-export");
-    let path = dir.join("Brand.vclibrary").to_string_lossy().to_string();
+    let path = dir.join("Brand.free-vector-library").to_string_lossy().to_string();
     let (mut s, g, ..) = brand();
     run(&mut s, "library.createGroup", json!({"name": "Logos", "items": [{"kind": "graphic", "item": g}]}));
     assert_eq!(run(&mut s, "library.export", json!({"library": "Brand", "path": path}))["path"], path.as_str());
     let mut t = session();
     let r = run(&mut t, "library.import", json!({"path": path}));
     assert_eq!((r["name"].as_str(), r["graphics"].as_u64(), r["groups"].as_u64()), (Some("Brand"), Some(1), Some(1)));
-    assert!(t.execute("library.import", &json!({"path": dir.join("missing.vclibrary").to_string_lossy()})).is_err());
+    assert!(t.execute("library.import", &json!({"path": dir.join("missing.free-vector-library").to_string_lossy()})).is_err());
     // Groups are kept in the library folder's files too.
     let folder = dir.join("folder").to_string_lossy().to_string();
     let mut u = session();

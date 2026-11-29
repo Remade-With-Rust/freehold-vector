@@ -5,7 +5,7 @@ use super::save::suggested;
 use super::{Dialog, FilePick, Format, Value, VectorcraftApp, dialogs, fileio, json};
 
 /// Template extensions New from Template's open dialog lists first.
-const TEMPLATE_EXTS: &[&str] = &["vctemplate", "ait", "vectorcraft", "drawcraft"];
+const TEMPLATE_EXTS: &[&str] = &["free-vector-template", "vctemplate", "ait", "free-vector", "vectorcraft", "drawcraft"];
 
 /// Open bytes of any readable format as a new document (templates open untitled); swatch and
 /// graphic style library files open in the library panel, Libraries panel files are added to it,
@@ -121,7 +121,7 @@ pub fn opens_as(name: &str) -> Option<OpensAs> {
         Some(OpensAs::Library)
     } else if vectorcraft_engine::cmd::swatchlib::LIBRARY_EXTS.contains(&ext.as_str()) {
         Some(OpensAs::SwatchLibrary)
-    } else if ext == vectorcraft_doc::style_libs::STYLES_EXT {
+    } else if ext == vectorcraft_doc::style_libs::STYLES_EXT || ext == vectorcraft_doc::style_libs::OLD_STYLES_EXT {
         Some(OpensAs::StyleLibrary)
     } else {
         None

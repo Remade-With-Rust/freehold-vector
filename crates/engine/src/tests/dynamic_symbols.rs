@@ -158,7 +158,7 @@ fn select_top(s: &mut Session, n: usize) {
 #[test]
 fn objects_that_draw_no_fill_or_stroke_of_their_own_refuse_one() {
     let folder = crate::tests_links::Folder::new("dynamic-symbol-kinds");
-    let source = folder.file("placed.vectorcraft");
+    let source = folder.file("placed.free-vector");
     let mut doc = vectorcraft_doc::Document::new(40.0, 40.0);
     let layer = doc.layers[0].id;
     let look = vectorcraft_doc::Appearance::basic(Paint::solid(Color::rgb(0.0, 0.0, 1.0)), Paint::None, 0.0);

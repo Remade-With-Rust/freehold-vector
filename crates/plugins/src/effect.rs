@@ -345,7 +345,12 @@ fn evaluate(id: &str, params: &Value, path: &PathData, bounds: Rect, rule: FillR
     if crate::safe_mode::active() {
         return None;
     }
+    // Freehold: while plug-ins are off, a live effect draws as it does when its plug-in is missing.
+    if !crate::hosting::allowed() {
+        return None;
+    }
     let plugin = registry::get(id).filter(|p| p.manifest().kind == Kind::Effect)?;
+    crate::hosting::note_ran();
     let resolved = Value::Object(plugin.manifest().resolve_params(params).ok()?);
     let given = paints.given();
     let key = Key {

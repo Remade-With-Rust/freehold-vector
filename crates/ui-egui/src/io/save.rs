@@ -118,18 +118,18 @@ pub(super) fn suggested(app: &VectorcraftApp, ext: &str) -> (String, Option<Stri
 /// The save panel's file type, `(label, extensions)`, for the files `write_named` and
 /// `target_path` write that are not a document format (`fileio::format` has those).
 const FILE_TYPES: &[(&str, &[&str])] = &[
-    ("Swatch libraries", &["vcswatches"]),
+    ("Swatch libraries", &["free-vector-swatches"]),
     ("Swatch libraries", &["gpl"]),
     ("Swatch libraries", &["ase"]),
     ("Graphic Style Libraries", &[vectorcraft_doc::style_libs::STYLES_EXT]),
-    ("Libraries", vectorcraft_engine::cmd::library::LIBRARY_EXTS),
-    ("Flattener presets", vectorcraft_engine::cmd::flatten::PRESET_EXTS),
-    ("PDF presets", vectorcraft_engine::cmd::pdfcmds::PRESET_EXTS),
-    ("Perspective grid presets", vectorcraft_engine::cmd::perspgrid::PRESET_EXTS),
-    ("Print presets", vectorcraft_engine::cmd::printpresets::PRESET_EXTS),
+    ("Libraries", &["free-vector-library"]),
+    ("Flattener presets", &["free-vector-flattener"]),
+    ("PDF presets", &["free-vector-pdf-presets"]),
+    ("Perspective grid presets", &["free-vector-perspective"]),
+    ("Print presets", &["free-vector-print-presets"]),
     ("Action sets", &[crate::panels::actions::ACTIONS_EXT]),
-    ("Export presets", fileio::SCREEN_EXPORT_PRESET_EXTS),
-    ("Composite fonts", vectorcraft_engine::cmd::compositefonts::EXTS),
+    ("Export presets", &["free-vector-export-presets"]),
+    ("Composite fonts", &["free-vector-composite"]),
     ("CSS", &["css"]),
     ("PostScript", &["ps"]),
 ];
@@ -318,7 +318,7 @@ pub(super) fn ask_before_losing(app: &mut VectorcraftApp, path: &str, command: &
     let name = fileio::file_name(path);
     let message = crate::i18n::fmt(tl!("Replace “{name}”, the file this document was opened from?"), &[("name", &name)]);
     let detail = crate::i18n::fmt(
-        tl!("Opening it left out what VectorCraft can't read yet ({what}), so replacing it loses that for good. Save under another name to keep it."),
+        tl!("Opening it left out what Freehold Vector can't read yet ({what}), so replacing it loses that for good. Save under another name to keep it."),
         &[("what", &what)],
     );
     let mut params = acknowledged(params);

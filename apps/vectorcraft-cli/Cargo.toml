@@ -4,17 +4,18 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 publish = false
-description = "VectorCraft command line: MCP server (stdio) and headless batch runs"
+description = "Freehold Vector command line: MCP server (stdio) and headless batch runs"
 
 [[bin]]
-name = "vectorcraft-cli"
+name = "freehold-vector-cli"
 path = "src/main.rs"
 
 [lints]
 workspace = true
 
 [dependencies]
-rusty_alloc-api = { workspace = true }
+rusty_alloc-api = { workspace = true, features = ["secure"] }
+vectorcraft-plugins = { workspace = true }
 # rusty_zlib's dense level table for the program's own deflate writes (saved files, PDF and PNG
 # export): smaller output at the same levels. Programs only; the libraries keep the default table.
 zlib-rs = { version = "0.6", default-features = false, features = ["dense-levels"] }

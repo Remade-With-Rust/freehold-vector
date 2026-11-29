@@ -35,6 +35,7 @@
 
 pub mod dialog;
 pub mod effect;
+pub mod hosting;
 pub mod export;
 pub mod host;
 pub mod import;
@@ -83,7 +84,7 @@ pub enum Error {
     #[error("cancelled")]
     Cancelled,
     /// Safe Mode is on ([`safe_mode`]): no plug-in loads or runs.
-    #[error("Safe Mode is on: plug-ins don't load or run until VectorCraft starts normally")]
+    #[error("Safe Mode is on: plug-ins don't load or run until Freehold Vector starts normally")]
     SafeMode,
     #[error("{0}")]
     Io(String),

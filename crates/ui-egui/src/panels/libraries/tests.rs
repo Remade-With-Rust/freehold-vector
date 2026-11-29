@@ -421,14 +421,14 @@ fn group_dialogs_run_with_their_library_and_group() {
 #[test]
 fn libraries_are_exported_and_imported_from_the_panel_menu() {
     let dir = vectorcraft_testkit::temp_dir("libraries-panel");
-    let path = dir.join("Brand.vclibrary").to_string_lossy().to_string();
+    let path = dir.join("Brand.free-vector-library").to_string_lossy().to_string();
     let mut app = VectorcraftApp::new(Session::new(), Default::default());
     app.run("file.new", json!({"width": 200, "height": 200})).unwrap();
     app.run("library.create", json!({"name": "Brand"})).unwrap();
     app.run("library.add", json!({"kind": "fillColor", "color": "#0044aa", "name": "Blue"})).unwrap();
     let picked = path.clone();
     app.services.pick_save = Some(Box::new(move |pick: &crate::FilePick| {
-        assert_eq!(pick.name, "Brand.vclibrary", "the library's name suggested");
+        assert_eq!(pick.name, "Brand.free-vector-library", "the library's name suggested");
         Some(picked.clone())
     }));
     app.services.write = Some(Box::new(|p: &str, bytes: &[u8]| std::fs::write(p, bytes).map_err(|e| e.to_string())));

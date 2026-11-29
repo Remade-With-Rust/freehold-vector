@@ -176,10 +176,10 @@ fn a_version_1_style_library_has_its_twist_angles_negated() {
 
 #[test]
 fn releases_from_0_21_turned_twist_clockwise() {
-    for g in ["VectorCraft 0.21.0", "VectorCraft 0.21.4", "VectorCraft 0.22.0-dev", "VectorCraft 1.0.0"] {
+    for g in ["Freehold Vector 0.21.0", "Freehold Vector 0.21.4", "Freehold Vector 0.22.0-dev", "Freehold Vector 1.0.0"] {
         assert!(written_clockwise(Some(g)), "{g}");
     }
-    for g in ["VectorCraft 0.20.0", "VectorCraft 0.9.12", "DrawCraft 0.1.0", "VectorCraft", "VectorCraft x.y", "vectorcraft 0.21.0"] {
+    for g in ["Freehold Vector 0.20.0", "Freehold Vector 0.9.12", "DrawCraft 0.1.0", "Freehold Vector", "Freehold Vector x.y", "vectorcraft 0.21.0"] {
         assert!(!written_clockwise(Some(g)), "{g}");
     }
     assert!(!written_clockwise(None));

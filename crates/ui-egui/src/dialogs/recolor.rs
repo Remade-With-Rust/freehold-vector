@@ -1276,7 +1276,7 @@ mod tests {
         let lab = json!({"l": 50, "a": 60, "b": -20});
         app.run("swatch.new", json!({"name": "Lab Ink", "color": lab, "spot": true})).unwrap();
         let data = app.run("swatch.library.save", json!({"names": ["Lab Ink"], "name": "Inks"})).unwrap()["data"].as_str().unwrap().to_string();
-        let lib = app.run("swatch.library.load", json!({"data": data, "name": "inks.vcswatches"})).unwrap()["library"].as_str().unwrap().to_string();
+        let lib = app.run("swatch.library.load", json!({"data": data, "name": "inks.free-vector-swatches"})).unwrap()["library"].as_str().unwrap().to_string();
         app.run("swatch.delete", json!({"names": ["Lab Ink"]})).unwrap();
         app.run("swatch.spotOptions", json!({"useLab": false})).unwrap();
         let id = app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 20, "height": 20})).unwrap()["id"].clone();

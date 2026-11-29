@@ -53,7 +53,7 @@ fn doc_with(key: &str, bytes: &[u8]) -> Document {
 /// Object `id` showing file `key` in a `width`×`height` box placed by `xf`.
 fn placed_node(id: u64, key: &str, width: f64, height: f64, xf: Affine) -> Node {
     let p = PlacedDocument {
-        link: LinkInfo::new("/art/card.vectorcraft"),
+        link: LinkInfo::new("/art/card.free-vector"),
         key: key.into(),
         bounding: false,
         page_box: Default::default(),

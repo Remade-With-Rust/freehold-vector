@@ -1801,7 +1801,7 @@ fn a_ready_placed_document_bitmap_renders_only_its_part_of_the_canvas() {
     src.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 60, "height": 30})).unwrap();
     let dir = std::env::temp_dir().join(format!("vectorcraft-placed-redraw-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("card.vectorcraft");
+    let path = dir.join("card.free-vector");
     std::fs::write(&path, vectorcraft_format::save_file(&src.active().unwrap().doc)).unwrap();
     let path = path.to_string_lossy().into_owned();
     let ids: Vec<u64> = [[60, 50], [140, 50]]

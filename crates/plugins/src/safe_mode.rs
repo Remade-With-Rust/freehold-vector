@@ -103,7 +103,14 @@ pub fn active() -> bool {
 
 /// [`Error::SafeMode`] while Safe Mode is on.
 pub fn check() -> Result<()> {
-    if active() { Err(Error::SafeMode) } else { Ok(()) }
+    if active() {
+        Err(Error::SafeMode)
+    } else if !crate::hosting::allowed() {
+        // Freehold: plug-ins are off until the person turns them on.
+        Err(crate::hosting::off_error())
+    } else {
+        Ok(())
+    }
 }
 
 /// A plug-in as the launch marker and the disabled list name it: its id when known, the file it

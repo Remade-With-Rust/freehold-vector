@@ -440,7 +440,7 @@ fn opening_measures_inline_graphics_of_composite_type_in_its_own_definition() {
     let bytes = vectorcraft_format::save_file(&s.doc().unwrap().doc);
     let mut s = session();
     s.execute("type.compositeFonts.set", &json!({"fonts": [font("CF Inline")]})).unwrap();
-    let file = crate::cmd::fileio::read_for_open("inline.vectorcraft", &bytes, None, &json!({}), false, false).unwrap();
+    let file = crate::cmd::fileio::read_for_open("inline.free-vector", &bytes, None, &json!({}), false, false).unwrap();
     crate::cmd::fileio::open_read(&mut s, file).unwrap();
     assert!((text(&s, id).cached_bounds.unwrap().width() - width).abs() < 1e-6);
 }
@@ -454,7 +454,7 @@ fn opening_measures_type_read_in_a_composite_font_closed_since() {
     let bytes = vectorcraft_format::save_file(&s.doc().unwrap().doc);
     s.execute("file.new", &json!({"width": 100, "height": 100})).unwrap();
     s.execute("type.compositeFonts.set", &json!({"fonts": [font("CF Gone")]})).unwrap();
-    let file = crate::cmd::fileio::read_for_open("gone.vectorcraft", &bytes, None, &json!({}), false, false).unwrap();
+    let file = crate::cmd::fileio::read_for_open("gone.free-vector", &bytes, None, &json!({}), false, false).unwrap();
     assert!(s.close_document(1));
     crate::cmd::fileio::open_read(&mut s, file).unwrap();
     let actual = text(&s, id);
@@ -470,7 +470,7 @@ fn an_opened_file_measures_its_type_in_its_own_composite_fonts() {
     let (bytes, id, width) = full_roman_file("CF Opened");
     let mut s = session();
     s.execute("type.compositeFonts.set", &json!({"fonts": [font("CF Opened")]})).unwrap();
-    let file = crate::cmd::fileio::read_for_open("opened.vectorcraft", &bytes, None, &json!({}), false, false).unwrap();
+    let file = crate::cmd::fileio::read_for_open("opened.free-vector", &bytes, None, &json!({}), false, false).unwrap();
     crate::cmd::fileio::open_read(&mut s, file).unwrap();
     let actual = text(&s, id);
     assert!((actual.cached_bounds.unwrap().width() - width).abs() < 1e-6);
@@ -582,7 +582,7 @@ fn unusable_composite_fonts_in_a_file_are_left_out() {
 #[test]
 fn composite_fonts_export_and_import() {
     let dir = folder("io");
-    let path = dir.join("Mixed fonts (日本).vccomposite");
+    let path = dir.join("Mixed fonts (日本).free-vector-composite");
     let path = path.to_str().unwrap();
     let mut s = session();
     assert!(s.execute("type.compositeFonts.export", &json!({"path": path})).is_err(), "nothing to export");
@@ -614,10 +614,10 @@ fn composite_fonts_export_and_import() {
 
     // Files that aren't composite fonts, or are too large, are refused.
     for (file, bytes) in [
-        ("bad.vccomposite", b"not json".to_vec()),
-        ("empty.vccomposite", br#"{"compositeFonts": []}"#.to_vec()),
-        ("twice.vccomposite", format!(r#"{{"compositeFonts": [{}, {}]}}"#, font("CF Dup"), font("cf dup")).into_bytes()),
-        ("large.vccomposite", vec![b' '; (4 << 20) + 1]),
+        ("bad.free-vector-composite", b"not json".to_vec()),
+        ("empty.free-vector-composite", br#"{"compositeFonts": []}"#.to_vec()),
+        ("twice.free-vector-composite", format!(r#"{{"compositeFonts": [{}, {}]}}"#, font("CF Dup"), font("cf dup")).into_bytes()),
+        ("large.free-vector-composite", vec![b' '; (4 << 20) + 1]),
     ] {
         let p = dir.join(file);
         std::fs::write(&p, bytes).unwrap();

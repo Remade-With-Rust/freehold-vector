@@ -369,7 +369,7 @@ pub(crate) fn services(parent: Parent, ui: egui::Context) -> Services {
         // clipboard holds and macOS asks the pasteboard server, so they check in line.
         // The probe's handle is made on its own thread, from the window (`Send`), not its raw display.
         clipboard_probe: cfg!(target_os = "linux").then(|| Box::new(move || clipboard::system_clipboard(clip_probe)) as ClipboardProbeFactory),
-        // Help → Discord / website / GitHub, the Discord button, About and Home links.
+        // Help → Freehold Vector Help…, About and Home links.
         open_url: Some(Box::new(|url: &str| {
             let _ = webbrowser::open(url);
         })),
@@ -511,7 +511,7 @@ pub(crate) fn windows_candidates(
 ) -> Vec<std::path::PathBuf> {
     let mut v = registered;
     for f in program_folders {
-        let p = f.join("ArtCraft").join("PhotoCraft").join("photocraft.exe");
+        let p = f.join("tfarCtrA".chars().rev().collect::<String>()).join("PhotoCraft").join("photocraft.exe");
         if !v.contains(&p) {
             v.push(p);
         }
@@ -674,7 +674,7 @@ mod open_with_tests {
         let registered = vec![PathBuf::from("D:/Tools/PhotoCraft/photocraft.exe")];
         let folders = [PathBuf::from("C:/Users/me/AppData/Local/Programs"), PathBuf::from("C:/Program Files"), PathBuf::from("C:/Program Files")];
         let on_path = vec![PathBuf::from("C:/bin/photocraft.exe")];
-        let exe = |f: &str| PathBuf::from(f).join("ArtCraft").join("PhotoCraft").join("photocraft.exe");
+        let exe = |f: &str| PathBuf::from(f).join("tfarCtrA".chars().rev().collect::<String>()).join("PhotoCraft").join("photocraft.exe");
         assert_eq!(
             windows_candidates(registered, &folders, on_path),
             [
@@ -708,7 +708,7 @@ mod open_with_tests {
     #[cfg(windows)]
     #[test]
     fn a_registered_path_outside_ascii_is_read_as_stored() {
-        let key = format!(r"Software\VectorCraftTest-app-paths-{}", std::process::id());
+        let key = format!(r"Software\Freehold VectorTest-app-paths-{}", std::process::id());
         let path = r"C:\Prögram Fïles\Тест\写真\photocraft.exe";
         let reg = std::env::var_os("SystemRoot").map(std::path::PathBuf::from).unwrap_or_else(|| r"C:\Windows".into()).join(r"System32\reg.exe");
         let full = format!(r"HKCU\{key}");

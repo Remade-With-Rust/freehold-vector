@@ -267,7 +267,7 @@ fn the_preset_menu_applies_saves_and_lists_presets() {
     assert!(has(&texts, "✓ Mine"), "the menu checks the saved preset");
     // A preset file opened while the panel shows (the web's Import) is in its menu.
     let data = app.run("document.exportPresets.export", json!({"names": ["Mine"]})).unwrap()["data"].as_str().unwrap().to_string();
-    crate::io::open_bytes(&mut app, "pack.vcexportpresets", data.as_bytes(), None).unwrap();
+    crate::io::open_bytes(&mut app, "pack.free-vector-export-presets", data.as_bytes(), None).unwrap();
     let texts = menu_frame(&ctx, &mut app, vec![]);
     assert!(has(&texts, "   Mine 2"), "{:?}", texts.iter().map(|t| &t.0).collect::<Vec<_>>());
     // A mobile preset with no sub-folders is saved again with no sub-folders.
@@ -505,7 +505,7 @@ fn the_preset_menu_saves_changes_and_opens_import_and_export() {
     assert_eq!(pack.settings["formats"][0]["format"], "png");
     let texts = menu_frame(&ctx, &mut app, vec![]);
     menu_frame(&ctx, &mut app, click(at(&texts, "   Export Preset…")));
-    assert_eq!(log.borrow()[0].0, "Pack.vcexportpresets");
+    assert_eq!(log.borrow()[0].0, "Pack.free-vector-export-presets");
     let texts = menu_frame(&ctx, &mut app, vec![]);
     menu_frame(&ctx, &mut app, click(at(&texts, "   Import Preset…")));
     assert_eq!(*opened.borrow(), 1);

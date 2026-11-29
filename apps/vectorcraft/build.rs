@@ -13,17 +13,17 @@ fn main() -> Result<(), String> {
     }
     let mut res = winresource::WindowsResource::new();
     res.set_icon("../../assets/app-icon/vectorcraft.ico")
-        .set("ProductName", "VectorCraft")
-        .set("FileDescription", "VectorCraft vector illustration editor")
-        .set("CompanyName", "Learning Machines LLC")
-        .set("LegalCopyright", "Copyright (c) the VectorCraft authors. MIT OR Apache-2.0.")
-        .set("OriginalFilename", "vectorcraft.exe")
-        .set("InternalName", "vectorcraft");
+        .set("ProductName", "Freehold Vector")
+        .set("FileDescription", "Freehold Vector vector illustration editor")
+        .set("CompanyName", "Freehold")
+        .set("LegalCopyright", "Copyright (c) 2026 ArtCraft Team and the VectorCraft contributors, and the Freehold Vector contributors. MIT OR Apache-2.0.")
+        .set("OriginalFilename", "freehold-vector.exe")
+        .set("InternalName", "freehold-vector");
     if let Err(e) = res.compile() {
         if std::env::var_os("VECTORCRAFT_REQUIRE_WINRES").is_some() {
             return Err(format!("embedding Windows resources failed: {e}"));
         }
-        println!("cargo:warning=vectorcraft.exe built without icon/version resources: {e}");
+        println!("cargo:warning=freehold-vector.exe built without icon/version resources: {e}");
     }
     Ok(())
 }

@@ -143,7 +143,7 @@ fn the_manager_adds_edits_and_deletes_presets_through_the_editor() {
 fn presets_files_import_and_export() {
     let dir = std::env::temp_dir().join(format!("vc-printpresets-ui-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let file = dir.join("mine.vcprintpresets").to_string_lossy().to_string();
+    let file = dir.join("mine.free-vector-print-presets").to_string_lossy().to_string();
     let picked = file.clone();
     let services = crate::Services {
         pick_save: Some(Box::new(move |_: &crate::FilePick| Some(picked.clone()))),

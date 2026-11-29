@@ -2577,7 +2577,7 @@ mod tests {
     fn save_actions_and_load_actions_round_trip_a_set() {
         use super::super::tests_appearance::{click, frame_events};
         let mut app = app_with_sets();
-        let files = with_files(&mut app, "/sets/Mine.vcactions");
+        let files = with_files(&mut app, "/sets/Mine.free-vector-actions");
         let ctx = egui::Context::default();
         let item = |ctx: &egui::Context, app: &mut VectorcraftApp, label: &str| {
             let texts = frame_events(ctx, app, vec![], menu);
@@ -2589,9 +2589,9 @@ mod tests {
         click_set(&ctx, &mut app, "Mine", egui::Modifiers::NONE);
         let save = item(&ctx, &mut app, "Save Actions…");
         click(&ctx, &mut app, save, menu);
-        let text = String::from_utf8(files.borrow()["/sets/Mine.vcactions"].clone()).unwrap();
+        let text = String::from_utf8(files.borrow()["/sets/Mine.free-vector-actions"].clone()).unwrap();
         let v: Value = serde_json::from_str(&text).unwrap();
-        assert_eq!((v["format"].clone(), v["version"].clone(), v["name"].clone()), (json!("vcactions"), json!(1), json!("Mine")));
+        assert_eq!((v["format"].clone(), v["version"].clone(), v["name"].clone()), (json!("free-vector-actions"), json!(1), json!("Mine")));
         assert_eq!(v["actions"][1], json!({"name": "Nudge Again", "steps": [{"command": "object.move", "params": {"dx": 1, "dy": 0}}]}));
         let load = item(&ctx, &mut app, "Load Actions…");
         click(&ctx, &mut app, load, menu);
@@ -2609,18 +2609,18 @@ mod tests {
     #[test]
     fn load_actions_adds_a_set_and_keeps_the_others() {
         let mut app = app_with_sets();
-        let files = with_files(&mut app, "/sets/Other.vcactions");
+        let files = with_files(&mut app, "/sets/Other.free-vector-actions");
         assert_eq!(app.run(SAVE_SET, json!({})).unwrap_err(), "no action set to save");
         assert_eq!(app.run(SAVE_SET, json!({"set": 3})).unwrap_err(), "no such action set");
-        assert_eq!(app.run(SAVE_SET, json!({"set": 1, "path": "/sets/kept.vcactions"})).unwrap(), json!({"path": "/sets/kept.vcactions"}));
-        let text = String::from_utf8(files.borrow()["/sets/kept.vcactions"].clone()).unwrap();
+        assert_eq!(app.run(SAVE_SET, json!({"set": 1, "path": "/sets/kept.free-vector-actions"})).unwrap(), json!({"path": "/sets/kept.free-vector-actions"}));
+        let text = String::from_utf8(files.borrow()["/sets/kept.free-vector-actions"].clone()).unwrap();
         app.run(DELETE_SETS, json!({"sets": [1]})).unwrap();
-        assert_eq!(app.run(LOAD_SET, json!({"path": "/sets/kept.vcactions"})).unwrap(), json!({"set": 2, "name": "Mine", "actions": 2}));
+        assert_eq!(app.run(LOAD_SET, json!({"path": "/sets/kept.free-vector-actions"})).unwrap(), json!({"set": 2, "name": "Mine", "actions": 2}));
         assert_eq!(set_names(&app), ["Default Actions", "Other", "Mine"]);
         let unnamed = text.replacen("\"name\": \"Mine\"", "\"name\": \"\"", 1);
-        files.borrow_mut().insert("/sets/Print Jobs.vcactions".into(), unnamed.into_bytes());
-        assert_eq!(app.run(LOAD_SET, json!({"path": "/sets/Print Jobs.vcactions"})).unwrap()["name"], json!("Print Jobs"));
-        assert_eq!(app.run(SAVE_SET, json!({"set": 0, "path": "/sets/d.vcactions"})).unwrap(), json!({"path": "/sets/d.vcactions"}));
+        files.borrow_mut().insert("/sets/Print Jobs.free-vector-actions".into(), unnamed.into_bytes());
+        assert_eq!(app.run(LOAD_SET, json!({"path": "/sets/Print Jobs.free-vector-actions"})).unwrap()["name"], json!("Print Jobs"));
+        assert_eq!(app.run(SAVE_SET, json!({"set": 0, "path": "/sets/d.free-vector-actions"})).unwrap(), json!({"path": "/sets/d.free-vector-actions"}));
         assert_eq!(files::set_file_stem("a/b: c?."), "a-b- c-");
         for (name, stem) in
             [("CON", "CON-"), ("nul", "nul-"), ("Com1.print", "Com1-.print"), ("lpt²", "lpt²-"), ("COM10", "COM10"), ("Console", "Console")]
@@ -2635,24 +2635,24 @@ mod tests {
     fn load_actions_refuses_a_file_that_is_not_an_action_set() {
         let mut app = app_with_sets();
         let before = set_names(&app);
-        let many = json!({"format": "vcactions", "version": 1, "name": "Many", "actions": vec![json!({"name": "A", "steps": []}); 1001]});
+        let many = json!({"format": "free-vector-actions", "version": 1, "name": "Many", "actions": vec![json!({"name": "A", "steps": []}); 1001]});
         let steps = vec![json!({"command": "object.move"}); 10_001];
-        let long = json!({"format": "vcactions", "version": 1, "name": "Long", "actions": [{"name": "A", "steps": steps}]});
+        let long = json!({"format": "free-vector-actions", "version": 1, "name": "Long", "actions": [{"name": "A", "steps": steps}]});
         for (data, want) in [
             (json!("GIMP Palette"), "not an action set file (expected value at line 1 column 1)"),
-            (json!("{\"format\": \"vcstyles\", \"version\": 1, \"name\": \"S\", \"actions\": []}"), "not an action set file"),
+            (json!("{\"format\": \"free-vector-styles\", \"version\": 1, \"name\": \"S\", \"actions\": []}"), "not an action set file"),
             (json!(42), "not an action set file"),
             (json!(many.to_string()), "the action set file holds more than 1,000 actions"),
             (json!(long.to_string()), "an action in the action set file has more than 10,000 steps"),
             (json!(" ".repeat(files::MAX_SET_FILE + 1)), "the action set file is larger than 8 MiB"),
             (
-                json!("{\"format\": \"vcactions\", \"version\": 4, \"name\": \"S\", \"actions\": []}"),
-                "the action set file needs a later version of VectorCraft",
+                json!("{\"format\": \"free-vector-actions\", \"version\": 4, \"name\": \"S\", \"actions\": []}"),
+                "the action set file needs a later version of Freehold Vector",
             ),
         ] {
             assert_eq!(app.run(LOAD_SET, json!({ "data": data })).unwrap_err(), want);
         }
-        with_files(&mut app, "/sets/missing.vcactions");
+        with_files(&mut app, "/sets/missing.free-vector-actions");
         assert_eq!(app.run(LOAD_SET, json!({})).unwrap_err(), "no such file");
         assert_eq!(set_names(&app), before, "no set added");
     }
@@ -2662,9 +2662,9 @@ mod tests {
     #[test]
     fn load_actions_reads_a_file_no_further_than_one_byte_past_its_limit() {
         let mut app = app_with_sets();
-        let files = with_files(&mut app, "/sets/big.vcactions");
-        app.run(SAVE_SET, json!({"set": 1, "path": "/sets/small.vcactions"})).unwrap();
-        files.borrow_mut().insert("/sets/big.vcactions".into(), vec![b' '; files::MAX_SET_FILE + 100]);
+        let files = with_files(&mut app, "/sets/big.free-vector-actions");
+        app.run(SAVE_SET, json!({"set": 1, "path": "/sets/small.free-vector-actions"})).unwrap();
+        files.borrow_mut().insert("/sets/big.free-vector-actions".into(), vec![b' '; files::MAX_SET_FILE + 100]);
         app.services.read = Some(Box::new(|_: &str| Err("the whole file was read".to_string())));
         let asked = std::rc::Rc::new(std::cell::RefCell::new(vec![]));
         let (f, a) = (files.clone(), asked.clone());
@@ -2674,9 +2674,9 @@ mod tests {
             Ok(bytes.into_iter().take(max).collect())
         }));
         let before = set_names(&app);
-        assert_eq!(app.run(LOAD_SET, json!({"path": "/sets/big.vcactions"})).unwrap_err(), "the action set file is larger than 8 MiB");
+        assert_eq!(app.run(LOAD_SET, json!({"path": "/sets/big.free-vector-actions"})).unwrap_err(), "the action set file is larger than 8 MiB");
         assert_eq!(set_names(&app), before, "no set added");
-        assert_eq!(app.run(LOAD_SET, json!({"path": "/sets/small.vcactions"})).unwrap()["name"], json!("Mine 2"));
+        assert_eq!(app.run(LOAD_SET, json!({"path": "/sets/small.free-vector-actions"})).unwrap()["name"], json!("Mine 2"));
         assert_eq!(*asked.borrow(), [files::MAX_SET_FILE + 1; 2], "each read stops one byte past the limit");
     }
 
@@ -2869,9 +2869,9 @@ mod tests {
     #[test]
     fn save_actions_does_not_write_a_set_load_actions_refuses() {
         let mut app = app_with_sets();
-        let files = with_files(&mut app, "/sets/none.vcactions");
+        let files = with_files(&mut app, "/sets/none.free-vector-actions");
         app.ui.action_sets[2].actions = vec![Action::new("A", vec![]); 1001];
-        let r = app.run(SAVE_SET, json!({"set": 2, "path": "/sets/big.vcactions"}));
+        let r = app.run(SAVE_SET, json!({"set": 2, "path": "/sets/big.free-vector-actions"}));
         assert_eq!(r.unwrap_err(), "the action set file holds more than 1,000 actions");
         assert!(files.borrow().is_empty(), "nothing written");
     }
@@ -2882,15 +2882,15 @@ mod tests {
     #[test]
     fn save_actions_saves_the_set_it_was_chosen_for() {
         let mut app = app_with_sets();
-        let files = with_files(&mut app, "/sets/none.vcactions");
+        let files = with_files(&mut app, "/sets/none.free-vector-actions");
         let id = app.ui.action_sets[2].id;
         app.run(DELETE_SETS, json!({"sets": [1]})).unwrap();
         app.ui.action_sets.push(ActionSet::new("Third", vec![]));
         app.ui.action_set = Some(2);
-        app.run(SAVE_SET, json!({"id": id, "path": "/sets/x.vcactions"})).unwrap();
-        let v: Value = serde_json::from_slice(&files.borrow()["/sets/x.vcactions"]).unwrap();
+        app.run(SAVE_SET, json!({"id": id, "path": "/sets/x.free-vector-actions"})).unwrap();
+        let v: Value = serde_json::from_slice(&files.borrow()["/sets/x.free-vector-actions"]).unwrap();
         assert_eq!(v["name"], json!("Other"), "the set chosen, not the current one");
-        assert_eq!(app.run(SAVE_SET, json!({"id": 0, "set": 0, "path": "/sets/y.vcactions"})).unwrap_err(), "no such action set");
+        assert_eq!(app.run(SAVE_SET, json!({"id": 0, "set": 0, "path": "/sets/y.free-vector-actions"})).unwrap_err(), "no such action set");
     }
 
     /// The bottom bar's stop and Create New Action buttons (stop, record, play, new set, new
@@ -3129,9 +3129,9 @@ mod tests {
         let saved = serde_json::to_value(&app.ui).unwrap();
         let restored = serde_json::from_value::<crate::UiState>(saved).unwrap().sanitized();
         assert_eq!(restored.action_sets[1].actions[0].key, Some(key));
-        let _files = with_files(&mut app, "/sets/Mine.vcactions");
-        app.run(SAVE_SET, json!({"set": 1, "path": "/sets/Mine.vcactions"})).unwrap();
-        app.run(LOAD_SET, json!({"path": "/sets/Mine.vcactions"})).unwrap();
+        let _files = with_files(&mut app, "/sets/Mine.free-vector-actions");
+        app.run(SAVE_SET, json!({"set": 1, "path": "/sets/Mine.free-vector-actions"})).unwrap();
+        app.run(LOAD_SET, json!({"path": "/sets/Mine.free-vector-actions"})).unwrap();
         assert_eq!(app.ui.action_sets.last().unwrap().actions[0].key, Some(key));
     }
 
@@ -3389,26 +3389,26 @@ mod tests {
         let restored = serde_json::from_value::<crate::state::UiState>(odd).unwrap();
         let a = &restored.action_sets[1].actions[0];
         assert_eq!((a.name.as_str(), a.key, a.color.clone()), ("Nudge", None, None), "values that are not one load as none");
-        let files = with_files(&mut app, "/sets/Mine.vcactions");
-        app.run(SAVE_SET, json!({"set": 1, "path": "/sets/Mine.vcactions"})).unwrap();
-        let v: Value = serde_json::from_slice(&files.borrow()["/sets/Mine.vcactions"]).unwrap();
+        let files = with_files(&mut app, "/sets/Mine.free-vector-actions");
+        app.run(SAVE_SET, json!({"set": 1, "path": "/sets/Mine.free-vector-actions"})).unwrap();
+        let v: Value = serde_json::from_slice(&files.borrow()["/sets/Mine.free-vector-actions"]).unwrap();
         assert_eq!(
             (v["version"].clone(), v["actions"][0]["key"].clone(), v["actions"][0]["color"].clone()),
             (json!(1), first["key"].clone(), json!("violet"))
         );
-        app.run(LOAD_SET, json!({"path": "/sets/Mine.vcactions"})).unwrap();
+        app.run(LOAD_SET, json!({"path": "/sets/Mine.free-vector-actions"})).unwrap();
         let loaded = &app.ui.action_sets[3].actions[0];
         assert_eq!((loaded.key, loaded.color.as_deref()), (Some(k), Some("violet")));
         app.run(DELETE_SETS, json!({"sets": [1, 3]})).unwrap();
-        app.run(LOAD_SET, json!({"path": "/sets/Mine.vcactions"})).unwrap();
+        app.run(LOAD_SET, json!({"path": "/sets/Mine.free-vector-actions"})).unwrap();
         assert_eq!(app.ui.action_sets[2].actions[0].key, Some(k), "a free key loads with its action");
-        let plain = json!({"format": "vcactions", "version": 1, "name": "P", "actions": [{"name": "A", "steps": []}]});
+        let plain = json!({"format": "free-vector-actions", "version": 1, "name": "P", "actions": [{"name": "A", "steps": []}]});
         app.run(LOAD_SET, json!({"data": plain.to_string()})).unwrap();
         let a = &app.ui.action_sets[3].actions[0];
         assert_eq!((a.key, a.color.clone()), (None, None), "a file without them loads none");
         crate::keymap::set_override(&mut app.ui.shortcut_overrides, "edit.duplicate", "Cmd+Shift+F13");
         app.run(DELETE_SETS, json!({"sets": [2]})).unwrap();
-        app.run(LOAD_SET, json!({"path": "/sets/Mine.vcactions"})).unwrap();
+        app.run(LOAD_SET, json!({"path": "/sets/Mine.free-vector-actions"})).unwrap();
         let a = &app.ui.action_sets.last().unwrap().actions[0];
         assert_eq!((a.key, a.color.as_deref()), (Some(k), Some("violet")));
     }
@@ -4338,19 +4338,19 @@ mod tests {
         assert_eq!(serde_json::from_str::<Value>(&without).unwrap()["version"], json!(1), "a set with no stop stays version 1");
         for version in [1, 2] {
             let old =
-                json!({"format": "vcactions", "version": version, "name": "Old", "actions": [{"name": "A", "steps": [{"command": "object.move"}]}]});
+                json!({"format": "free-vector-actions", "version": version, "name": "Old", "actions": [{"name": "A", "steps": [{"command": "object.move"}]}]});
             assert_eq!(files::read_set(&old.to_string(), "Test").unwrap().actions[0].steps.len(), 1, "version {version}");
         }
-        let later = json!({"format": "vcactions", "version": 4, "name": "New", "actions": []});
-        assert_eq!(files::read_set(&later.to_string(), "Test").unwrap_err(), "the action set file needs a later version of VectorCraft");
+        let later = json!({"format": "free-vector-actions", "version": 4, "name": "New", "actions": []});
+        assert_eq!(files::read_set(&later.to_string(), "Test").unwrap_err(), "the action set file needs a later version of Freehold Vector");
         for params in [json!({"message": 5}), json!({"allowContinue": "yes"}), json!(42)] {
             let stop = json!({"command": "action.stop", "params": params});
             for step in [stop.clone(), json!({"command": "command.batch", "params": {"commands": [stop]}})] {
-                let bad = json!({"format": "vcactions", "version": 3, "name": "Bad", "actions": [{"name": "A", "steps": [step]}]});
+                let bad = json!({"format": "free-vector-actions", "version": 3, "name": "Bad", "actions": [{"name": "A", "steps": [step]}]});
                 assert_eq!(files::read_set(&bad.to_string(), "Test").unwrap_err(), "not an action set file", "{step}");
             }
         }
-        let bare = json!({"format": "vcactions", "version": 3, "name": "Bare", "actions": [{"name": "A", "steps": [{"command": "action.stop"}]}]});
+        let bare = json!({"format": "free-vector-actions", "version": 3, "name": "Bare", "actions": [{"name": "A", "steps": [{"command": "action.stop"}]}]});
         assert!(files::read_set(&bare.to_string(), "Test").is_ok(), "a stop may leave its params out");
         let nested = json!({"commands": [{"command": "action.stop", "params": {"message": "Inner"}}]});
         let set = ActionSet::new("Nested", vec![Action::new("A", vec![("command.batch".into(), nested)])]);

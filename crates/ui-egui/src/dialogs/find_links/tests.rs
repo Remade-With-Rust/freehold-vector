@@ -59,7 +59,7 @@ fn opened_without(app: &mut VectorcraftApp, root: &Path, names: &[&str]) -> Vec<
         app.run("file.place", json!({"path": path})).unwrap();
         files.push(png(n));
     }
-    let doc = at(root, "doc/doc.vectorcraft");
+    let doc = at(root, "doc/doc.free-vector");
     std::fs::create_dir_all(doc.parent().unwrap()).unwrap();
     app.run("document.save", json!({"path": doc})).unwrap();
     std::fs::remove_dir_all(root.join("orig")).unwrap();
@@ -262,14 +262,14 @@ fn copy_leaves_placed_documents_where_they_are() {
     let mut app = app_for(&root);
     app.run("file.new", json!({"width": 100, "height": 100})).unwrap();
     app.run("shape.rectangle", json!({"x": 10, "y": 10, "width": 50, "height": 50})).unwrap();
-    let badge = at(&root, "orig/badge.vectorcraft");
+    let badge = at(&root, "orig/badge.free-vector");
     std::fs::create_dir_all(badge.parent().unwrap()).unwrap();
     app.run("document.save", json!({"path": badge})).unwrap();
-    let found = at(&root, "found/badge.vectorcraft");
+    let found = at(&root, "found/badge.free-vector");
     write(&found, &std::fs::read(&badge).unwrap());
     app.run("file.new", json!({"width": 400, "height": 300})).unwrap();
     app.run("file.place", json!({"path": badge, "link": true})).unwrap();
-    let doc = at(&root, "doc/doc.vectorcraft");
+    let doc = at(&root, "doc/doc.free-vector");
     std::fs::create_dir_all(doc.parent().unwrap()).unwrap();
     app.run("document.save", json!({"path": doc})).unwrap();
     std::fs::remove_dir_all(root.join("orig")).unwrap();
@@ -281,7 +281,7 @@ fn copy_leaves_placed_documents_where_they_are() {
     app.ui.dialog.as_mut().unwrap().fields.insert("copy".into(), json!(true));
     let r = super::super::confirm(&mut app).unwrap();
     assert_eq!((r["relinked"].as_array().unwrap().len(), &r["failed"]), (1, &json!([])), "{r}");
-    assert!(!at(&root, "doc/badge.vectorcraft").exists());
+    assert!(!at(&root, "doc/badge.free-vector").exists());
     assert_eq!(app.run("links.check", json!({})).unwrap()["links"][0]["path"], json!(found));
 }
 

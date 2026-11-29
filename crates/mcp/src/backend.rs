@@ -58,12 +58,34 @@ impl Remote {
                     s.set_read_timeout(Some(Duration::from_secs(90))).ok();
                     let read = s.try_clone()?;
                     self.conn = Some((BufReader::new(read), s));
+                    self.authenticate()?;
                     return Ok(());
                 }
                 Err(e) => last = e,
             }
         }
         Err(last)
+    }
+
+    /// The control channel's handshake (Freehold), when a token is known for this address. Only to this
+    /// machine: a token never goes to another host. Without one, the app refuses the first request and
+    /// says why.
+    fn authenticate(&mut self) -> std::io::Result<()> {
+        use std::io::{BufRead as _, Read as _};
+        let local = self.addr.starts_with("127.0.0.1:") || self.addr.starts_with("localhost:") || self.addr.starts_with("[::1]:");
+        let token = if local { vectorcraft_engine::control_auth::client_token(&self.addr).ok() } else { None };
+        let (Some(token), Some((reader, writer))) = (token, self.conn.as_mut()) else { return Ok(()) };
+        writer.write_all(format!("{}\n", vectorcraft_engine::control_auth::auth_line(0, &token)).as_bytes())?;
+        writer.flush()?;
+        let mut reply = Vec::new();
+        reader.by_ref().take(4096).read_until(b'\n', &mut reply)?;
+        let v: Value = serde_json::from_slice(&reply).unwrap_or(Value::Null);
+        if v.get("ok").and_then(Value::as_bool) == Some(true) {
+            return Ok(());
+        }
+        self.conn = None;
+        let why = v.get("error").and_then(Value::as_str).unwrap_or("authentication required").to_string();
+        Err(std::io::Error::new(std::io::ErrorKind::PermissionDenied, why))
     }
 
     fn prepare_connection(&mut self) -> std::io::Result<()> {
@@ -146,7 +168,7 @@ impl Backend for Remote {
     fn call(&mut self, method: &str, params: Value) -> Result<Value, String> {
         self.prepare_connection().map_err(|e| {
             self.conn = None;
-            format!("VectorCraft app at {} is not reachable: {e}; `{method}`: nothing was sent", self.addr)
+            format!("Freehold Vector app at {} is not reachable: {e}; `{method}`: nothing was sent", self.addr)
         })?;
         let id = self.next_id;
         self.next_id += 1;
@@ -159,14 +181,14 @@ impl Backend for Remote {
             })
             .map_err(|e| {
                 self.conn = None;
-                format!("VectorCraft app at {}: `{method}` failed: {e}; operation may have completed; inspect state before retrying", self.addr)
+                format!("Freehold Vector app at {}: `{method}` failed: {e}; operation may have completed; inspect state before retrying", self.addr)
             })?;
         if v.get("id").is_none() && v.get("ok").and_then(Value::as_bool) == Some(false) {
             // The app's refusals carry no id (too many connections, a line it would not read):
             // it ran nothing and closes the connection, so the next call starts a fresh one.
             self.conn = None;
             let why = v.get("error").and_then(Value::as_str).unwrap_or("unknown error");
-            return Err(format!("VectorCraft app at {} refused `{method}`: {why}; nothing was run", self.addr));
+            return Err(format!("Freehold Vector app at {} refused `{method}`: {why}; nothing was run", self.addr));
         }
         if v.get("id") != Some(&json!(id)) {
             // Not the answer to this call: the stream is desynchronised (or the endpoint faulty),
@@ -174,7 +196,7 @@ impl Backend for Remote {
             // still have completed, as with any reply that never arrived whole (#1728).
             self.conn = None;
             return Err(format!(
-                "VectorCraft app at {}: reply id mismatch (expected {id}); connection dropped; operation may have completed; inspect state before retrying",
+                "Freehold Vector app at {}: reply id mismatch (expected {id}); connection dropped; operation may have completed; inspect state before retrying",
                 self.addr
             ));
         }

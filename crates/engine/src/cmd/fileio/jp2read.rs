@@ -314,24 +314,61 @@ fn space_and_alpha(bytes: &[u8], codestream_channels: u64, palette: Option<u64>)
     Ok((space, alpha))
 }
 
+/// Subsampled channel `c` at the image's `size`, as OpenJPEG's `opj_decompress -upsample` brings
+/// it there: each sample repeated `dx` × `dy` times on the reference grid, starting where the
+/// channel's first sample sits (its grid offset from the image's `origin`, XOsiz and YOsiz), and
+/// the positions before that, which no sample covers, 0. (rusty_jpx's `Jpx::upsampled` repeats the
+/// first sample there instead, which OpenJPEG and hayro-jpeg2000 don't.)
+fn upsampled(c: &rusty_jpx::Component, size: (u32, u32), origin: (u32, u32), too_large: &dyn Fn() -> String) -> Result<Vec<i32>, String> {
+    let (w, h) = size;
+    if c.dx == 0 || c.dy == 0 || c.width == 0 || c.height == 0 || c.data.len() != c.width as usize * c.height as usize {
+        return Err(UNREADABLE.into());
+    }
+    // The channel's first sample on the grid: dx × ceil(XOsiz / dx), and its offset from XOsiz.
+    let offset = |o: u32, d: u32| (u64::from(o.div_ceil(d)) * u64::from(d) - u64::from(o)) as u32;
+    let (xoff, yoff) = (offset(origin.0, c.dx), offset(origin.1, c.dy));
+    let index = |v: u32, off: u32, d: u32, n: u32| (v >= off).then(|| ((v - off) / d).min(n - 1) as usize);
+    let columns: Vec<Option<usize>> = (0..w).map(|x| index(x, xoff, c.dx, c.width)).collect();
+    let mut out = Vec::new();
+    out.try_reserve_exact(w as usize * h as usize).map_err(|_| too_large())?;
+    for y in 0..h {
+        match index(y, yoff, c.dy, c.height) {
+            Some(row) => {
+                let row = &c.data[row * c.width as usize..(row + 1) * c.width as usize];
+                out.extend(columns.iter().map(|x| x.map_or(0, |x| row[x])));
+            }
+            None => out.extend(std::iter::repeat_n(0, w as usize)),
+        }
+    }
+    Ok(out)
+}
+
 /// The first `stride` decoded channels as 8-bit samples, interleaved, as hayro-jpeg2000 gave them:
 /// each channel level-shifted to unsigned (signed ones too), sYCC converted to RGB at the first
-/// channel's depth, then 8-bit channels rounded and deeper or shallower ones scaled to 8 bits.
+/// channel's depth as OpenJPEG converts it, then 8-bit channels rounded and deeper or shallower ones scaled to 8 bits.
 /// The output is `size`: the image's, or, when every channel is subsampled alike, the channels'
 /// own (hayro drew such an image at their size, not the reference grid's); other subsampled
-/// channels are repeated to the image's size.
-fn samples(image: &rusty_jpx::Jpx, sycc: bool, stride: usize, size: (u32, u32), too_large: &dyn Fn() -> String) -> Result<Vec<u8>, String> {
+/// channels (chroma, or an alpha channel alone) are brought to the image's size as OpenJPEG does
+/// ([`upsampled`]).
+fn samples(
+    image: &rusty_jpx::Jpx,
+    sycc: bool,
+    stride: usize,
+    size: (u32, u32),
+    origin: (u32, u32),
+    too_large: &dyn Fn() -> String,
+) -> Result<Vec<u8>, String> {
     let (ow, oh) = size;
     let pixels = ow as usize * oh as usize;
     if image.components.len() < stride {
         return Err(UNREADABLE.into());
     }
     let mut planes: Vec<(Vec<f32>, u8)> = Vec::with_capacity(stride);
-    for (i, c) in image.components.iter().enumerate().take(stride) {
+    for c in image.components.iter().take(stride) {
         let data: std::borrow::Cow<'_, [i32]> = if (c.width, c.height) == size {
             std::borrow::Cow::Borrowed(&c.data)
         } else if (image.width, image.height) == size {
-            image.upsampled(i).ok_or(UNREADABLE)?
+            std::borrow::Cow::Owned(upsampled(c, size, origin, too_large)?)
         } else if c.width > 0 && c.height > 0 && c.data.len() == c.width as usize * c.height as usize {
             // Shrunk to the channels' size, which the reference grid's offset can make one sample
             // larger or smaller than this channel's: the nearest sample.
@@ -355,6 +392,8 @@ fn samples(image: &rusty_jpx::Jpx, sycc: bool, stride: usize, size: (u32, u32), 
         planes.push((plane, c.bits));
     }
     if sycc && planes.len() >= 3 {
+        // OpenJPEG's sYCC to RGB (color.c, sycc_to_rgb): each chroma term rounded toward zero
+        // separately, in integers at the first channel's depth, then clipped.
         let bits = planes[0].1;
         let offset = (1u64 << (bits - 1)) as f32;
         let max = ((1u64 << bits) - 1) as f32;
@@ -362,9 +401,9 @@ fn samples(image: &rusty_jpx::Jpx, sycc: bool, stride: usize, size: (u32, u32), 
         if let [y, cb, cr] = head {
             for ((y, cb), cr) in y.0.iter_mut().zip(cb.0.iter_mut()).zip(cr.0.iter_mut()) {
                 let (l, b, r) = (*y, *cb - offset, *cr - offset);
-                *y = r.mul_add(1.402, l).clamp(0.0, max);
-                *cb = r.mul_add(-0.714_136, b.mul_add(-0.344_136, l)).clamp(0.0, max);
-                *cr = b.mul_add(1.772, l).clamp(0.0, max);
+                *y = (l + (1.402f32 * r).trunc()).clamp(0.0, max);
+                *cb = (l - (0.344f32 * b + 0.714f32 * r).trunc()).clamp(0.0, max);
+                *cr = (l + (1.772f32 * b).trunc()).clamp(0.0, max);
             }
         }
     }
@@ -449,29 +488,36 @@ pub(super) fn decode(bytes: &[u8], max_alloc: u64) -> Result<image::RgbaImage, S
     }
     let mut limits = rusty_jpx::Limits::default();
     limits.max_samples = pixels.checked_mul(plane_channels).ok_or_else(too_large)?;
-    let options = rusty_jpx::DecodeOptions::new().with_limits(limits);
+    // Cut short or damaged data decodes as OpenJPEG decodes it with strict mode off: what is
+    // missing decodes as zero coefficients (rusty_jpx lists it in `concealed`).
+    let options = rusty_jpx::DecodeOptions::new().with_limits(limits).with_allow_truncated(true);
     let image = match rusty_jpx::decode_jpx_with(bytes, &options) {
         Ok(image) => image,
         Err(rusty_jpx::JpxError::Limit(_)) => return Err(too_large()),
-        // Data rusty_jpx refuses (cut short or damaged packets, a header it reads more strictly,
-        // HTJ2K) goes to hayro-jpeg2000, VectorCraft's decoder before, which drew some such files
-        // in part: they open as they did.
-        Err(_) => return decode_hayro(bytes, max_alloc),
+        Err(rusty_jpx::JpxError::Unsupported(_)) => return Err(UNSUPPORTED.into()),
+        Err(_) => return Err(UNREADABLE.into()),
     };
     if (image.width, image.height) != (w, h) {
         return Err(UNREADABLE.into());
     }
-    // Every channel subsampled alike: drawn at the channels' size, as hayro drew it.
+    // Every channel subsampled alike: drawn at the channels' size, as hayro drew it: the size the
+    // channels have on the reference grid (ceil(Xsiz / dx) - ceil(XOsiz / dx)), which the image's
+    // size divided by dx can miss by one when XOsiz isn't a multiple of dx.
+    let (x0, y0, x1, y1) = codestream_origin(bytes).ok_or(UNREADABLE)?;
     let (dx, dy) = image.components.first().map_or((1, 1), |c| (c.dx, c.dy));
     let (w, h) = if image.components.iter().all(|c| (c.dx, c.dy) == (dx, dy)) && dx > 0 && dy > 0 {
-        let (x0, y0, x1, y1) = codestream_origin(bytes).ok_or(UNREADABLE)?;
-        ((x1 - x0).div_ceil(dx), (y1 - y0).div_ceil(dy))
+        (x1.div_ceil(dx) - x0.div_ceil(dx), y1.div_ceil(dy) - y0.div_ceil(dy))
     } else {
         (w, h)
     };
     let rgba_size = u64::from(w) * u64::from(h) * 4;
-    let sycc = matches!(first_colr(bytes), Ok(Colr::Enumerated(18)));
-    let samples = samples(&image, sycc, stride as usize, (w, h), &too_large)?;
+    // sYCC: named by the `colr` box, or, in a raw codestream (no boxes to name it), three channels
+    // with 4:2:0 or 4:2:2 chroma, which OpenJPEG takes for YCbCr data and converts.
+    let raw_ycc = bytes.starts_with(&[0xFF, 0x4F])
+        && matches!(image.components.as_slice(), [y, cb, cr]
+            if (y.dx, y.dy) == (1, 1) && (cb.dx, cb.dy) == (cr.dx, cr.dy) && matches!((cb.dx, cb.dy), (2, 2) | (2, 1)));
+    let sycc = raw_ycc || matches!(first_colr(bytes), Ok(Colr::Enumerated(18)));
+    let samples = samples(&image, sycc, stride as usize, (w, h), (x0, y0), &too_large)?;
     let profile = match &space {
         Space::Icc(profile, _) => Some(IccProfile::from_bytes(None, profile).map_err(|_| UNSUPPORTED)?),
         _ => None,
@@ -510,113 +556,4 @@ fn codestream_origin(bytes: &[u8]) -> Option<(u32, u32, u32, u32)> {
     let be32 = |at: usize| stream.get(at..at + 4).and_then(|v| v.try_into().ok()).map(u32::from_be_bytes);
     let (x1, y1, x0, y0) = (be32(8)?, be32(12)?, be32(16)?, be32(20)?);
     (x1 > x0 && y1 > y0).then_some((x0, y0, x1, y1))
-}
-
-/// [`decode`] as it was before the move to rusty_jpx, with hayro-jpeg2000 (unchanged): for the
-/// files rusty_jpx refuses, so that what opened before still opens the same.
-fn decode_hayro(bytes: &[u8], max_alloc: u64) -> Result<image::RgbaImage, String> {
-    use hayro_jpeg2000::{ColorSpace, DecodeSettings, DecoderContext, Image};
-    if bytes.starts_with(b"\0\0\0\x0cjP  \r\n\x87\n") && unsupported_jpx_content(bytes) {
-        return Err("the JPEG 2000 file has an unsupported color space or JPX content".into());
-    }
-    if bytes.starts_with(b"\0\0\0\x0cjP  \r\n\x87\n") && !single_header_boxes(bytes) {
-        return Err("the JPEG 2000 file can't be read".into());
-    }
-    let (codestream_channels, declared_w, declared_h, tile_count) = codestream_size(bytes).ok_or("the JPEG 2000 file can't be read")?;
-    if tile_count == 0 || tile_count > MAX_TILES {
-        return Err("the JPEG 2000 file can't be read".into());
-    }
-    let declared_pixels = u64::from(declared_w).checked_mul(u64::from(declared_h));
-    if declared_w == 0
-        || declared_h == 0
-        || declared_pixels.and_then(|n| n.checked_mul(codestream_channels)).and_then(|n| n.checked_mul(4)).is_none_or(|n| n > max_alloc)
-        || tile_count.checked_mul(codestream_channels).and_then(|n| n.checked_mul(TILE_COMPONENT_BYTES)).is_none_or(|n| n > max_alloc)
-    {
-        return Err(format!("an image of {declared_w} × {declared_h} pixels is too large to draw"));
-    }
-    // The decoder copies an embedded profile (after a 3-byte `colr` header) when it reads the file.
-    let header = boxes(bytes).find_map(|(ty, data)| (ty == b"jp2h").then_some(data)).unwrap_or_default();
-    if boxes(header).any(|(ty, data)| ty == b"colr" && data.len() > MAX_PROFILE + 3) {
-        return Err("the JPEG 2000 file has an unsupported color space or JPX content".into());
-    }
-    let palette = palette_columns(bytes, codestream_channels).map_err(|()| "the JPEG 2000 file can't be read")?;
-    // The decoder keeps each palette value in 8 bytes and each row in its own list.
-    let palette_rows = boxes(header).find_map(|(ty, data)| (ty == b"pclr").then(|| data.get(..2)).flatten());
-    if let (Some(columns), Some(&[r0, r1])) = (palette, palette_rows)
-        && u64::from(u16::from_be_bytes([r0, r1])) * (columns * 8 + 24) > max_alloc
-    {
-        return Err(format!("an image of {declared_w} × {declared_h} pixels is too large to draw"));
-    }
-    let image = Image::new(bytes, &DecodeSettings::default()).map_err(|_| "the JPEG 2000 file can't be read")?;
-    let (w, h) = (image.width(), image.height());
-    let color = image.color_space();
-    let channels = match color {
-        ColorSpace::Gray => 1,
-        ColorSpace::RGB => 3,
-        ColorSpace::CMYK => 4,
-        ColorSpace::Icc { num_channels: 1 | 3 | 4, profile } if profile.len() <= MAX_PROFILE => color.num_channels(),
-        _ => return Err("the JPEG 2000 file has an unsupported color space or JPX content".into()),
-    };
-    let stride = u64::from(channels) + u64::from(image.has_alpha());
-    // The decoder sizes its output by the palette's columns and writes one channel per mapping
-    // entry, so the columns, the entries and the output channels must all match.
-    if palette.is_some_and(|columns| columns != stride) {
-        return Err("the JPEG 2000 file can't be read".into());
-    }
-    // The decoder reorders the channels by their definitions (`cdef`) and drops any channel without
-    // one, so a definition is needed for every channel it writes.
-    if channel_definitions(bytes).is_some_and(|count| count != stride || count != palette.unwrap_or(codestream_channels)) {
-        return Err("the JPEG 2000 file can't be read".into());
-    }
-    let plane_channels = codestream_channels.max(stride).max(palette.unwrap_or(0));
-    let too_large = || format!("an image of {w} × {h} pixels is too large to draw");
-    let pixels = u64::from(w).checked_mul(u64::from(h)).ok_or_else(too_large)?;
-    let size = pixels.checked_mul(stride).ok_or_else(too_large)?;
-    let rgba_size = pixels.checked_mul(4).ok_or_else(too_large)?;
-    // hayro 0.3.5 keeps a f32 plane per component, including alpha, and a second
-    // f32 coefficient plane per component. Palette mapping or channel definitions
-    // can temporarily clone the component planes. Reserve another 8 bytes per
-    // pixel for IDWT and code-block scratch while samples and RGBA coexist.
-    let plane_bytes = pixels.checked_mul(plane_channels).and_then(|n| n.checked_mul(4)).ok_or_else(too_large)?;
-    let scratch_bytes = plane_bytes.checked_mul(2).and_then(|n| n.checked_add(pixels.checked_mul(8)?)).ok_or_else(too_large)?;
-    let working =
-        size.checked_add(rgba_size).and_then(|n| n.checked_add(plane_bytes)).and_then(|n| n.checked_add(scratch_bytes)).ok_or_else(too_large)?;
-    if w == 0 || h == 0 || working > max_alloc {
-        return Err(too_large());
-    }
-    let len = usize::try_from(size).map_err(|_| too_large())?;
-    let mut samples = vec![0; len];
-    image.decode_into(&mut samples, &mut DecoderContext::default()).map_err(|_| "the JPEG 2000 file can't be read")?;
-    let profile = match color {
-        ColorSpace::Icc { profile, .. } => {
-            Some(IccProfile::from_bytes(None, profile).map_err(|_| "the JPEG 2000 file has an unsupported color space or JPX content")?)
-        }
-        _ => None,
-    };
-    let cms = vectorcraft_color::cms::active();
-    let mut rgba = Vec::with_capacity(usize::try_from(rgba_size).map_err(|_| too_large())?);
-    for sample in samples.chunks_exact(stride as usize) {
-        let at = |i: usize| sample.get(i).copied().unwrap_or(0);
-        let rgb = match (color, profile.as_ref()) {
-            (ColorSpace::Gray, _) => [at(0); 3],
-            (ColorSpace::RGB, _) => [at(0), at(1), at(2)],
-            (ColorSpace::CMYK, _) => {
-                cms.cmyk_to_srgb([at(0), at(1), at(2), at(3)].map(|v| f32::from(v) / 255.0), false).map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)
-            }
-            (ColorSpace::Icc { .. }, Some(profile)) => {
-                let mut values = [0.0f32; 4];
-                for (dst, src) in values.iter_mut().zip(sample.iter().take(usize::from(channels))) {
-                    *dst = f32::from(*src) / 255.0;
-                }
-                profile
-                    .to_srgb_into(&values[..usize::from(channels)], Intent::RelativeColorimetric)
-                    .ok_or("the JPEG 2000 file has an unsupported color space or JPX content")?
-                    .map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)
-            }
-            _ => return Err("the JPEG 2000 file has an unsupported color space or JPX content".into()),
-        };
-        let [r, g, b] = rgb;
-        rgba.extend_from_slice(&[r, g, b, if image.has_alpha() { at(usize::from(channels)) } else { 255 }]);
-    }
-    image::RgbaImage::from_raw(w, h, rgba).ok_or_else(|| "the JPEG 2000 file can't be read".into())
 }

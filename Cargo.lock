@@ -4886,9 +4886,9 @@ checksum = "e892a21baa9df0b933988425a2dab75824ae9add63906fca2eb739318956e3f5"
 
 [[package]]
 name = "rusty_jpx"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0d7514e8cdc80a7e2210bb7052421c0f057bce2509126f724ecc0ebbfdf778fc"
+checksum = "4229b873c6faa45f7eb55710f4507e365a105947328bf7170b48da204fd88922"
 
 [[package]]
 name = "rusty_json_turbo"
@@ -6561,7 +6561,6 @@ dependencies = [
  "craft-proof",
  "crc32fast",
  "flate2",
- "hayro-jpeg2000",
  "heic-rs",
  "image",
  "jxl-color",

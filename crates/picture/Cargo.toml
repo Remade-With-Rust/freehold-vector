@@ -17,4 +17,4 @@ rusty_webp = { workspace = true }
 
 [dev-dependencies]
 # image's own PNG, GIF and WebP codecs (JPEG is on anyway), as the reference the tests compare against.
-image = { workspace = true, features = ["png", "gif", "webp"] }
+image = { workspace = true, features = ["png", "gif", "webp", "jpeg"] }

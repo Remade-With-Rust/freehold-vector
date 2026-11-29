@@ -34,7 +34,7 @@ simplecss = "0.2.2"
 
 [dev-dependencies]
 # image's own PNG, GIF and WebP codecs, for tests that write or read fixtures with them.
-image = { workspace = true, features = ["png", "gif", "webp"] }
+image = { workspace = true, features = ["png", "gif", "webp", "jpeg"] }
 # Reading embedded font subsets back.
 skrifa = { workspace = true }
 # A variable font built in code (no font file is committed).

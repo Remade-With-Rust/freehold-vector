@@ -27,5 +27,5 @@ serde_json = { workspace = true }
 
 [dev-dependencies]
 # image's own PNG, GIF and WebP codecs, for tests that write or read fixtures with them.
-image = { workspace = true, features = ["png", "gif", "webp"] }
+image = { workspace = true, features = ["png", "gif", "webp", "jpeg"] }
 vectorcraft-color = { workspace = true }

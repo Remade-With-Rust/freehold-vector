@@ -4851,9 +4851,9 @@ dependencies = [
 
 [[package]]
 name = "rusty_alloc"
-version = "2.2.7"
+version = "2.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2068dabb25781e513db1e49f5c9848fa7c6cbfa6330880c50f64021a30aa70c8"
+checksum = "fbc3c5d570c6a698fe1329b5abfbadeb3993723dc06af6c0dad541b2a34e1ff9"
 dependencies = [
  "libc",
  "portable-atomic",
@@ -4862,27 +4862,27 @@ dependencies = [
 
 [[package]]
 name = "rusty_alloc-api"
-version = "2.2.7"
+version = "2.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "459afe4dbfb04c034dce206b5db104b39b5dd174eb2233f769fa280a8cd70d6b"
+checksum = "99a38e4517642f7c2123e8a27200b15f06d763b59ab7a33d57a2f82dd958e66d"
 dependencies = [
  "rusty_alloc",
 ]
 
 [[package]]
 name = "rusty_gif"
-version = "0.1.2"
+version = "0.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "393cffe2139880b3c292734369304553fcb7ebcf0621d3af43f99278fd549a29"
+checksum = "b49bf1fd4ce01cfaaaf079864bc3d2ea7f0459273d8012baf5601cbc8bd1df1e"
 dependencies = [
  "weezl 0.1.12",
 ]
 
 [[package]]
 name = "rusty_jpeg"
-version = "0.4.14"
+version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cc69fa81cb3d73fc09c7576eadc03962c9721a3c52ea618376feae45843862a1"
+checksum = "e892a21baa9df0b933988425a2dab75824ae9add63906fca2eb739318956e3f5"
 
 [[package]]
 name = "rusty_jpx"
@@ -4910,15 +4910,13 @@ source = "git+https://github.com/Remade-With-Rust/rusty_json_turbo?rev=fedea2aa8
 
 [[package]]
 name = "rusty_png"
-version = "0.3.2"
+version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9a05ed49d4601aea04f4e5ecbd0d04eb0e73f7c31ada849e7bf9e7b37eb23c05"
+checksum = "db9ae99a0a1f00821aeab8944f414fc2b0096ea508195a983dc87728a05257c6"
 dependencies = [
  "bitflags 1.3.2",
  "crc32fast",
- "fdeflate",
- "flate2",
- "miniz_oxide 0.8.9",
+ "rusty_zlib",
  "simd-adler32",
 ]
 
@@ -4934,19 +4932,25 @@ dependencies = [
 
 [[package]]
 name = "rusty_webp"
-version = "0.1.3"
+version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e798637336691aebf746f98a1adde4067490fd85bf29271666050bfb44c33211"
+checksum = "4e9fec8eaf3c6e6235ea387300dececc3d48ebff4ce1007c9077fd0f10828c26"
 dependencies = [
  "byteorder-lite",
  "quick-error 2.0.1",
 ]
 
 [[package]]
-name = "rusty_zstd"
-version = "0.4.1"
+name = "rusty_zlib"
+version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "145055be9e2940b6b6ad3e5d5bcb09083db51f0112837a89658fd44ca2bf0c40"
+checksum = "5d90a0dba9495bcad1036aafe27ee9a48c2a3e7d49b87dfb1aec9a65555797d4"
+
+[[package]]
+name = "rusty_zstd"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9e8078cd572dcaf7e1f346a184f36bfcca77d755270ef7212c1d756ea399bc5a"
 
 [[package]]
 name = "rustybuzz"

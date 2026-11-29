@@ -11,12 +11,10 @@
 //! filter), JPEG at 4:4:4 as `image`'s encoder wrote it.
 //!
 //! JPEG pixels differ from `image`'s (zune-jpeg) by a few levels: the two decoders round the IDCT
-//! and the chroma upsampling differently. A JPEG with a bad Huffman code in its entropy-coded data,
-//! which rusty_jpeg 0.4.7 refused and zune-jpeg conceals, still goes to `image` (and so does one
-//! cut short that rusty_jpeg can't finish either), so it opens as it did before: rusty_jpeg 0.4.9
-//! and later recover such a file themselves and say what they repaired, and `jpeg_damage` sends it
-//! on. Other damage 0.4.7 refused (restart markers out of step, a bad arithmetic code, a component
-//! with no scan) is still refused.
+//! and the chroma upsampling differently. A damaged JPEG is decoded by rusty_jpeg alone, in its
+//! recovering mode (0.5.1 and later open every damaged file zune-jpeg opened, as libjpeg-turbo
+//! does): what it could not read is filled, and its `Decoder::warnings` say what it repaired. zune-jpeg
+//! is no longer a fallback.
 
 use std::io::Cursor;
 
@@ -305,17 +303,6 @@ fn decode_webp(data: &[u8], limits: &Limits) -> ImageResult<DynamicImage> {
     })
 }
 
-/// Whether rusty_jpeg gave up on damaged data that zune-jpeg (`image`) conceals: a bad Huffman
-/// code in the entropy-coded data (as [`jpeg_damage`] reports it), or data that ends before the
-/// picture does.
-fn damaged_jpeg(e: &rusty_jpeg::decode::Error) -> bool {
-    match e {
-        rusty_jpeg::decode::Error::UnexpectedEof => true,
-        rusty_jpeg::decode::Error::Format(m) => m == "failed to decode huffman code",
-        _ => false,
-    }
-}
-
 /// The header of a JPEG decoded here, once `read_info` has succeeded: the layouts rusty_jpeg 0.4.7
 /// decoded, plus arithmetic coding at 8 bits (zune-jpeg refuses it, so such a file couldn't open
 /// before). Samples wider than 8 bits stay where 0.4.7 left them: lossless grey is read (`L16`,
@@ -329,32 +316,6 @@ fn jpeg_takes(dec: &rusty_jpeg::decode::Decoder<&[u8]>) -> Result<rusty_jpeg::de
         return Err(Error::Unsupported(UnsupportedFeature::SamplePrecision(frame.precision)));
     }
     dec.info().ok_or(Error::Unsupported(UnsupportedFeature::ComponentCount(frame.components)))
-}
-
-/// Whether a repair rusty_jpeg 0.4.9 and later make is one 0.4.7 made too: a file cut short (0.4.7
-/// read it with the end-of-image retry in [`jpeg_pixels`]), a scan that ends early, stray bytes
-/// between segments.
-fn jpeg_repair_kept(w: &rusty_jpeg::decode::Warning) -> bool {
-    use rusty_jpeg::decode::Warning;
-    matches!(w, Warning::Truncated | Warning::SegmentEndedEarly | Warning::ExtraneousBytes)
-}
-
-/// rusty_jpeg 0.4.9 and later recover every damaged stream, as libjpeg-turbo does, and list what
-/// they repaired. A picture keeps what it had with 0.4.7: the repairs of [`jpeg_repair_kept`] stay
-/// with rusty_jpeg; a bad Huffman code is the error 0.4.7 stopped at, which [`damaged_jpeg`] sends
-/// to `image` (zune-jpeg); anything else (a bad arithmetic code, restart markers out of step, a
-/// component with no scan at all) refuses the picture, as 0.4.7 refused those.
-fn jpeg_damage(dec: &rusty_jpeg::decode::Decoder<&[u8]>) -> Result<(), rusty_jpeg::decode::Error> {
-    use rusty_jpeg::decode::{Error, Warning};
-    let warnings = dec.warnings();
-    if warnings.contains(&Warning::BadHuffmanCode) {
-        // rusty_jpeg's own words for it in strict mode, and 0.4.7's.
-        return Err(Error::Format("failed to decode huffman code".into()));
-    }
-    match warnings.iter().find(|w| !jpeg_repair_kept(w)) {
-        Some(w) => Err(Error::Format(format!("damaged JPEG: {w}"))),
-        None => Ok(()),
-    }
 }
 
 fn jpeg_error(e: rusty_jpeg::decode::Error) -> ImageError {
@@ -381,7 +342,7 @@ fn jpeg_pixels(
 ) -> Result<(Vec<u8>, rusty_jpeg::decode::ImageInfo), rusty_jpeg::decode::Error> {
     use rusty_jpeg::decode::{Decoder, Error, PixelFormat};
     let run = |bytes: &[u8]| -> Result<(Vec<u8>, rusty_jpeg::decode::ImageInfo), Error> {
-        // Not strict: damage is decoded, then judged by `jpeg_damage`.
+        // Not strict: damage is recovered as libjpeg-turbo recovers it, and listed in `warnings`.
         let mut dec = Decoder::new(bytes);
         dec.read_info()?;
         let info = jpeg_takes(&dec)?;
@@ -402,7 +363,6 @@ fn jpeg_pixels(
             dec.set_color_transform(t);
         }
         let pixels = dec.decode()?;
-        jpeg_damage(&dec)?;
         let info = dec.info().ok_or_else(|| Error::Format("JPEG without a frame".into()))?;
         Ok((pixels, info))
     };
@@ -418,20 +378,14 @@ fn jpeg_pixels(
 }
 
 /// A JPEG as `image` 0.25 returned it: grey stays grey, colour (YCbCr, RGB, CMYK, YCCK) is RGB.
-/// Like `image`, a file cut short still opens. A file with a bad Huffman code goes to `image`
-/// (zune-jpeg), which conceals the damage, as it did before (see [`jpeg_damage`]); any other error
-/// is the picture's.
+/// A damaged file opens with what rusty_jpeg recovered (rusty_jpeg's `Decoder::warnings` list the repairs); an error is the
+/// picture's.
 fn decode_jpeg(data: &[u8], limits: &Limits) -> ImageResult<DynamicImage> {
     use rusty_jpeg::decode::PixelFormat;
     let info = jpeg_info(data)?;
     check_limits(limits, u32::from(info.width), u32::from(info.height), 0)?;
     let (pixels, info) = match jpeg_pixels(data, limits, None) {
         Ok(d) => d,
-        Err(e) if damaged_jpeg(&e) => {
-            let mut reader = image::ImageReader::with_format(Cursor::new(data), ImageFormat::Jpeg);
-            reader.limits(limits.clone());
-            return reader.decode();
-        }
         Err(rusty_jpeg::decode::Error::Format(m)) if m == "JPEG over the decoding limits" => return Err(limit(LimitErrorKind::InsufficientMemory)),
         Err(e) => return Err(jpeg_error(e)),
     };

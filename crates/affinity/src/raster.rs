@@ -283,8 +283,7 @@ fn original(r: &mut Reader, name: &str) -> Result<Vec<u8>, Error> {
 /// Decode the source under the same pixel budget as tiled layers, checking its actual
 /// dimensions before allocating decoded pixels. Only JPEG and PNG sources are supported.
 pub(crate) fn source_pixels(bytes: &[u8], width: u32, height: u32) -> Result<Vec<u8>, Error> {
-    use image::{ImageFormat, ImageReader};
-    use std::io::Cursor;
+    use image::ImageFormat;
 
     if u64::from(width) * u64::from(height) > MAX_PIXELS {
         return Err(Error::Limit("embedded image pixels"));
@@ -307,24 +306,7 @@ pub(crate) fn source_pixels(bytes: &[u8], width: u32, height: u32) -> Result<Vec
     if png {
         return png_rgba(bytes, MAX_PIXELS * 8);
     }
-    match jpeg_rgba(bytes, MAX_PIXELS * 8) {
-        Ok(px) => return Ok(px),
-        // A bad Huffman code (which rusty_jpeg 0.4.7 refused and zune-jpeg, `image`, conceals) or
-        // data that still ends early: decoded by `image`, as before.
-        Err(None) => {}
-        Err(Some(e)) => return Err(e),
-    }
-    let mut reader = ImageReader::with_format(Cursor::new(bytes), ImageFormat::Jpeg);
-    let mut limits = image::Limits::default();
-    limits.max_image_width = Some(width);
-    limits.max_image_height = Some(height);
-    limits.max_alloc = Some(MAX_PIXELS * 8);
-    reader.limits(limits);
-    let decoded = reader.decode().map_err(|e| match e {
-        image::ImageError::Limits(_) => Error::Limit("embedded image decoding"),
-        _ => Error::Malformed("embedded image decoding"),
-    })?;
-    Ok(decoded.into_rgba8().into_raw())
+    jpeg_rgba(bytes, MAX_PIXELS * 8)
 }
 
 /// The header of a JPEG decoded here, once `read_info` has succeeded: the layouts rusty_jpeg 0.4.7
@@ -341,40 +323,24 @@ fn jpeg_takes(d: &rusty_jpeg::decode::Decoder<&[u8]>) -> Option<rusty_jpeg::deco
 
 /// A JPEG's pixels as 8-bit RGBA, decoded by rusty_jpeg (Remade With Rust) within `max_bytes`,
 /// converted as the `image` crate converted them: grey to grey RGB, CMYK and YCCK without a
-/// profile. A file cut short (often only its end-of-image marker is missing), a scan that ends
-/// early and stray bytes between segments give what rusty_jpeg decoded, as with 0.4.7.
-/// `Err(None)` for a bad Huffman code in the entropy-coded data (0.4.7 refused it; 0.4.9 and later
-/// repair it and say so) and for data that still ends early, which the caller hands to `image`;
-/// other damage 0.4.7 refused (restart markers out of step, a bad arithmetic code, a component
-/// with no scan) is still refused.
-fn jpeg_rgba(bytes: &[u8], max_bytes: u64) -> Result<Vec<u8>, Option<Error>> {
-    use rusty_jpeg::decode::{Decoder, Error as JpegError, PixelFormat, Warning};
+/// profile. Damaged data (a file cut short, a bad Huffman code, restart markers out of step...)
+/// gives what rusty_jpeg recovered, as libjpeg-turbo recovers it; zune-jpeg is no longer a
+/// fallback.
+fn jpeg_rgba(bytes: &[u8], max_bytes: u64) -> Result<Vec<u8>, Error> {
+    use rusty_jpeg::decode::{Decoder, Error as JpegError, PixelFormat};
     let run = |data: &[u8]| -> Result<(Vec<u8>, PixelFormat), JpegError> {
         let mut d = Decoder::new(data);
         d.read_info()?;
         let info = jpeg_takes(&d).ok_or(JpegError::Format("JPEG layout not read here".into()))?;
         d.set_max_decoding_buffer_size(usize::try_from(max_bytes).unwrap_or(usize::MAX));
         let px = d.decode()?;
-        let warnings = d.warnings();
-        if warnings.contains(&Warning::BadHuffmanCode) {
-            // rusty_jpeg's own words for it in strict mode, and 0.4.7's.
-            return Err(JpegError::Format("failed to decode huffman code".into()));
-        }
-        if warnings.iter().any(|w| !matches!(w, Warning::Truncated | Warning::SegmentEndedEarly | Warning::ExtraneousBytes)) {
-            return Err(JpegError::Format("damaged JPEG data".into()));
-        }
         Ok((px, info.pixel_format))
     };
     let decoded = match run(bytes) {
         Err(JpegError::UnexpectedEof) => run(&[bytes, &[0xFF, 0xD9][..]].concat()),
         other => other,
     };
-    let (px, format) = match decoded {
-        Ok(d) => d,
-        Err(JpegError::UnexpectedEof) => return Err(None),
-        Err(JpegError::Format(m)) if m == "failed to decode huffman code" => return Err(None),
-        Err(_) => return Err(Some(Error::Malformed("embedded image decoding"))),
-    };
+    let (px, format) = decoded.map_err(|_| Error::Malformed("embedded image decoding"))?;
     Ok(match format {
         PixelFormat::L8 => px.iter().flat_map(|&g| [g, g, g, 255]).collect(),
         PixelFormat::L16 => px

@@ -26,7 +26,7 @@ rusty_gif = { workspace = true }
 # TIFF LZW compression (MIT OR Apache-2.0; already used by the image crate's TIFF reader).
 weezl = "0.2"
 # PNG rows read one at a time: rusty_png (Remade With Rust), which has image-png 0.17's API.
-png = { package = "rusty_png", version = "0.3.2" }
+png = { package = "rusty_png", version = "0.3.3" }
 log = { workspace = true }
 # Combining marks inside a lam-alef cluster (MIT OR Apache-2.0; already used by vectorcraft-text).
 unicode-general-category = "1"
@@ -47,7 +47,7 @@ vectorcraft-text = { workspace = true, features = ["test-fonts"] }
 vectorcraft-plugins = { workspace = true }
 wat = { workspace = true }
 # Decoders the export tests read their files back with.
-image = { workspace = true, features = ["tga", "png", "gif", "webp"] }
+image = { workspace = true, features = ["tga", "png", "gif", "webp", "jpeg"] }
 tiff = "0.11"
 # Reads the PSD exports back (MIT OR Apache-2.0).
 psd = "0.3"

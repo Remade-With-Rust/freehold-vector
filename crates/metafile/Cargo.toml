@@ -21,6 +21,6 @@ image = { workspace = true }
 
 [dev-dependencies]
 # image's own PNG, GIF and WebP codecs, for tests that write or read fixtures with them.
-image = { workspace = true, features = ["png", "gif", "webp"] }
+image = { workspace = true, features = ["png", "gif", "webp", "jpeg"] }
 # The tests lay type out in the bundled fonts (the workspace leaves turning them on to the engine).
 vectorcraft-text = { workspace = true, features = ["bundled-fonts"] }

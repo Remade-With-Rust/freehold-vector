@@ -16,6 +16,9 @@ accessibility = ["eframe/accesskit"]
 
 [dependencies]
 rusty_alloc-api = { workspace = true }
+# rusty_zlib's dense level table for the program's own deflate writes (saved files, PDF and PNG
+# export): smaller output at the same levels. Programs only; the libraries keep the default table.
+zlib-rs = { version = "0.6", default-features = false, features = ["dense-levels"] }
 vectorcraft-engine = { workspace = true, features = ["bundled-fonts", "heif"] }
 vectorcraft-ui-egui = { workspace = true }
 vectorcraft-text = { workspace = true }

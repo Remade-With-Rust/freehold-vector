@@ -4978,8 +4978,7 @@ dependencies = [
 [[package]]
 name = "rusty_zlib"
 version = "0.1.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5d90a0dba9495bcad1036aafe27ee9a48c2a3e7d49b87dfb1aec9a65555797d4"
+source = "git+https://github.com/Remade-With-Rust/rusty_zlib?tag=v0.1.4#f79c32d23aac0f507120259c323c537ca1d89af5"
 
 [[package]]
 name = "rusty_zstd"
@@ -6468,6 +6467,7 @@ dependencies = [
  "winsafe",
  "x11rb",
  "zbus",
+ "zlib-rs",
 ]
 
 [[package]]
@@ -6534,6 +6534,7 @@ dependencies = [
  "vectorcraft-text",
  "windows",
  "winsafe",
+ "zlib-rs",
 ]
 
 [[package]]
@@ -8453,9 +8454,11 @@ dependencies = [
 
 [[package]]
 name = "zlib-rs"
-version = "0.6.8"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b268e58e7c693d7c271f93ffc4ba3b380412554231c85bf61ca7af91042a4112"
+version = "0.6.9"
+source = "git+https://github.com/Remade-With-Rust/rusty_zlib?tag=v0.1.4#f79c32d23aac0f507120259c323c537ca1d89af5"
+dependencies = [
+ "rusty_zlib",
+]
 
 [[package]]
 name = "zmij"

@@ -112,7 +112,8 @@ krilla = { version = "0.8", default-features = false, features = ["raster-images
 skrifa = "0.47"
 harfrust = "0.13"
 linesweeper = "0.5"
-flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+# zlib-rs as flate2's backend, patched below to rusty_zlib (Remade With Rust) for the whole graph.
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 rustix = { version = "1.1", default-features = false }
 # Zstandard (Remade With Rust, pure Rust, builds for wasm32 too): the editing copy an EPS carries of
 # its art, and Affinity archives. Never turn on its `rusty-alloc` feature: the programs declare the
@@ -184,6 +185,10 @@ lto = "thin"
 codegen-units = 1
 
 [patch.crates-io]
+# Remade With Rust: rusty_zlib in place of zlib-rs (flate2's backend) and the rusty_zlib crate
+# rusty_png uses, one copy for the whole graph (a standing exception to the no-shim-patch rule).
+zlib-rs = { git = "https://github.com/Remade-With-Rust/rusty_zlib", tag = "v0.1.4" }
+rusty_zlib = { git = "https://github.com/Remade-With-Rust/rusty_zlib", tag = "v0.1.4" }
 # vello_cpu 0.2.0 with the multithreaded flush blocking instead of busy-waiting; see
 # vendor/vello_cpu/PATCHED.md. Remove once a vello_cpu release fixes it.
 vello_cpu = { path = "vendor/vello_cpu" }

@@ -32,8 +32,9 @@ kurbo = { workspace = true }
 image = { workspace = true }
 flate2 = { workspace = true }
 rusty_zstd = { workspace = true }
-# Images read through `CCITTFaxDecode`.
-hayro-ccitt = { workspace = true }
+# Images read through `CCITTFaxDecode`: rusty_tiff's CCITT decoder with the filter's end
+# conditions, leniently, and the bytes the data took.
+rusty_tiff = { workspace = true }
 # Live effects' params, as the art styles that name them give them.
 serde_json = { workspace = true }
 # Substring search for PostScript `search`.

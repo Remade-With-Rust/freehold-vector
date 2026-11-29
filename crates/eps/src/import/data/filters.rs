@@ -1,6 +1,8 @@
 use super::ops::MAX_DATA;
+use rusty_tiff::ccitt::FilterOptions;
+
 use super::{
-    DecodeSettings, Decoder, DecoderContext, DictRef, EncodingMode, ImageBlob, Key, Obj, PsError, Rc, RefCell, Res, find, hex_decode,
+    DictRef, ImageBlob, Key, Obj, PsError, Rc, RefCell, Res, find, hex_decode,
     jpeg_components, ps, ps_err,
 };
 
@@ -148,115 +150,35 @@ fn dct(raw: &[u8]) -> Res<(Vec<u8>, usize, u8)> {
 }
 
 /// CCITT fax data (ITU-T T.4 Group 3, one- or two-dimensional, and T.6 Group 4) decoded to rows
-/// of 1-bit samples, each padded to a whole byte, and how many bytes of `raw` it took. With
+/// of 1-bit samples, each padded to a whole byte, and how many bytes of `raw` it took (rusty_tiff's
+/// `bytes_consumed`: through the end-of-block code, so the program goes on after it). With
 /// `EndOfBlock` the rows end at the end-of-block code (EOFB, or RTC in Group 3) regardless of
 /// `Rows`; without it they end after `Rows` rows, or at the end of the data when `Rows` is 0.
-/// Damaged data ends the rows: those decoded before it are kept, and damage in the first row is an
-/// `ioerror`. Rows that would take more than `MAX_DATA` bytes are refused.
-fn fax(raw: &[u8], settings: DecodeSettings) -> Res<(Vec<u8>, usize)> {
-    let row = (settings.columns as usize).div_ceil(8).max(1);
+/// Damaged data is read leniently, as viewers read it: with EOL codes a damaged row repeats the row
+/// before and decoding goes on at the next EOL; without them the rows end at the damage, those
+/// decoded before it kept. Damage before the first row is an `ioerror`. Rows that would take more
+/// than `MAX_DATA` bytes are refused.
+fn fax(raw: &[u8], settings: &FilterOptions) -> Res<(Vec<u8>, usize)> {
+    use rusty_tiff::ccitt::WarningKind;
+    let row = (settings.options.columns as usize).div_ceil(8).max(1);
     let most = u32::try_from(MAX_DATA / row).unwrap_or(u32::MAX);
-    if !settings.end_of_block && settings.rows > most {
+    let rows = settings.options.rows.unwrap_or(0);
+    if !settings.end_of_block && rows > most {
         return Err(PsError::Limit("decoded data is too large"));
     }
-    // Without a row count that ends the data, a row past `most` shows that the data is too large.
-    let rows = if settings.end_of_block || settings.rows == 0 { most.saturating_add(1) } else { settings.rows };
-    // The decoder reads the RTC of Group 3 two-dimensional data as rows: it gets the data before it.
-    let rtc = match settings.encoding {
-        EncodingMode::Group3_2D { .. } if settings.end_of_block => rtc(raw),
-        _ => None,
-    };
-    let data = rtc.and_then(|(cut, _)| raw.get(..cut)).unwrap_or(raw);
-    let mut out = FaxRows::default();
-    let read = hayro_ccitt::decode(data, &mut out, &mut DecoderContext::new(DecodeSettings { rows, ..settings }));
-    if out.rows > most {
+    let mut opts = settings.clone();
+    // One row past `most` shows that the data is too large.
+    opts.options.max_output_bytes = (most as usize).saturating_add(1).saturating_mul(row);
+    let decoded = rusty_tiff::ccitt::decode_filter(raw, &opts).map_err(|_| PsError::Limit("decoded data is too large"))?;
+    if decoded.rows > most {
         return Err(PsError::Limit("decoded data is too large"));
     }
-    let used = match read {
-        Ok(used) => used,
-        Err(_) if out.rows > 0 => {
-            out.data.truncate(out.rows as usize * row);
-            // The whole rows decoded again, for how many bytes they took.
-            let used = hayro_ccitt::decode(data, &mut Dropped, &mut DecoderContext::new(DecodeSettings { rows: out.rows, ..settings }));
-            used.unwrap_or(data.len())
-        }
-        Err(_) => return io("CCITTFaxDecode"),
-    };
-    Ok((out.data, rtc.map_or(used, |(_, end)| end)))
-}
-
-/// The RTC that ends Group 3 two-dimensional data (six EOLs, each followed by a 1 tag bit, ITU-T
-/// T.4 §4.2.4): the byte that holds the 1 bit of its first EOL, and the byte after its last tag
-/// bit. The first EOL with a 1 tag bit that another EOL follows starts it.
-fn rtc(raw: &[u8]) -> Option<(usize, usize)> {
-    let bits = raw.len().saturating_mul(8);
-    let bit = |i: usize| raw.get(i / 8).is_some_and(|b| b & (0x80 >> (i % 8)) != 0);
-    let zeros = |i: usize| (i..bits).take_while(|j| !bit(*j)).count();
-    // An EOL (its fill bits first) and a 1 tag bit from `i`: the EOL's 1 bit and where they end.
-    let eol = |i: usize| {
-        let one = i + zeros(i);
-        (one - i >= 11 && bit(one) && bit(one + 1)).then_some((one, one + 2))
-    };
-    let mut i = 0;
-    while i < bits {
-        if let Some((one, next)) = eol(i)
-            && let Some((_, mut end)) = eol(next)
-        {
-            for _ in 2..6 {
-                match eol(end) {
-                    Some((_, e)) => end = e,
-                    None => break,
-                }
-            }
-            return Some((one / 8, end.div_ceil(8)));
-        }
-        i += zeros(i) + 1;
+    if decoded.rows == 0 && decoded.warnings.iter().any(|w| w.kind == WarningKind::Truncated || w.kind == WarningKind::ConcealedRow) {
+        return io("CCITTFaxDecode");
     }
-    None
-}
-
-/// Rows of 1-bit samples from a CCITT decoder, each padded to a whole byte: 1 is white, or black
-/// with `BlackIs1`.
-#[derive(Default)]
-struct FaxRows {
-    data: Vec<u8>,
-    /// Samples in the row being decoded.
-    x: u32,
-    /// Whole rows decoded.
-    rows: u32,
-}
-
-impl Decoder for FaxRows {
-    fn push_pixel(&mut self, white: bool) {
-        if self.x.is_multiple_of(8) {
-            self.data.push(0);
-        }
-        if white && let Some(b) = self.data.last_mut() {
-            *b |= 0x80 >> (self.x % 8);
-        }
-        self.x = self.x.saturating_add(1);
-    }
-
-    fn push_pixel_chunk(&mut self, white: bool, chunk_count: u32) {
-        self.data.extend(std::iter::repeat_n(if white { 0xff } else { 0 }, chunk_count as usize));
-        self.x = self.x.saturating_add(chunk_count.saturating_mul(8));
-    }
-
-    fn next_line(&mut self) {
-        self.x = 0;
-        self.rows = self.rows.saturating_add(1);
-    }
-}
-
-/// A CCITT decoder that drops what it decodes.
-struct Dropped;
-
-impl Decoder for Dropped {
-    fn push_pixel(&mut self, _: bool) {}
-
-    fn push_pixel_chunk(&mut self, _: bool, _: u32) {}
-
-    fn next_line(&mut self) {}
+    let mut data = decoded.data;
+    data.truncate(decoded.rows as usize * row);
+    Ok((data, decoded.bytes_consumed.min(raw.len())))
 }
 
 /// A decoding filter and its parameters.
@@ -268,7 +190,7 @@ pub(crate) struct Filter {
     /// `FlateDecode`'s and `LZWDecode`'s `Predictor`: what it undoes.
     pub(super) predictor: Option<Predictor>,
     /// `CCITTFaxDecode`'s parameters.
-    pub(super) fax: Option<DecodeSettings>,
+    pub(super) fax: Option<FilterOptions>,
 }
 
 /// A `Predictor` (2: TIFF, 10–15: PNG) with its `Colors`, `BitsPerComponent` and `Columns`.
@@ -397,7 +319,8 @@ fn paeth(a: u8, b: u8, c: u8) -> u8 {
 /// §7.4.6): `K` (below 0 Group 4, 0 Group 3 one-dimensional, above 0 Group 3 mixed), `Columns`,
 /// `Rows`, `EndOfBlock`, `EndOfLine`, `EncodedByteAlign` and `BlackIs1`, with their defaults where
 /// `d` leaves them out. `Columns` outside 1 to 65,535 and `Rows` below 0 are a `rangecheck`.
-pub(super) fn fax_settings(d: Option<&DictRef>) -> Res<DecodeSettings> {
+pub(super) fn fax_settings(d: Option<&DictRef>) -> Res<FilterOptions> {
+    use rusty_tiff::ccitt::{Coding, Options, Recovery};
     let get = |k: &str| d.and_then(|d| d.borrow().get(&Key::name(k)).cloned());
     let num = |k: &str, default: f64| get(k).and_then(|o| o.as_num()).unwrap_or(default);
     let flag = |k: &str, default: bool| match get(k) {
@@ -408,22 +331,25 @@ pub(super) fn fax_settings(d: Option<&DictRef>) -> Res<DecodeSettings> {
     if !k.is_finite() || !(1.0..=65_535.0).contains(&columns) || !(0.0..=f64::from(u32::MAX)).contains(&rows) {
         return ps_err("rangecheck", "CCITTFaxDecode");
     }
-    let encoding = if k < 0.0 {
-        EncodingMode::Group4
+    let coding = if k < 0.0 {
+        Coding::Group4
     } else if k == 0.0 {
-        EncodingMode::Group3_1D
+        Coding::Group3_1D
     } else {
-        EncodingMode::Group3_2D { k: k.min(f64::from(u32::MAX)) as u32 }
+        Coding::Group3_2D
     };
-    Ok(DecodeSettings {
-        columns: columns as u32,
-        rows: rows as u32,
-        end_of_block: flag("EndOfBlock", true),
-        end_of_line: flag("EndOfLine", false),
-        rows_are_byte_aligned: flag("EncodedByteAlign", false),
-        encoding,
-        invert_black: flag("BlackIs1", false),
-    })
+    let mut options = Options::new(coding, columns as u32);
+    options.rows = (rows >= 1.0).then_some(rows as u32);
+    if k > 0.0 {
+        options.k = k.min(f64::from(u32::MAX)) as u32;
+    }
+    Ok(FilterOptions::new(options)
+        .with_end_of_block(flag("EndOfBlock", true))
+        .with_end_of_line(flag("EndOfLine", false))
+        .with_encoded_byte_align(flag("EncodedByteAlign", false))
+        .with_damaged_rows_before_error(num("DamagedRowsBeforeError", 0.0).clamp(0.0, f64::from(u32::MAX)) as u32)
+        .with_black_is_1(flag("BlackIs1", false))
+        .with_recovery(Recovery::Lenient))
 }
 
 /// The bytes `f` decodes from `raw`, how many it read, and the channels of a decoded JPEG.
@@ -452,7 +378,7 @@ pub(super) fn decode(f: &Filter, raw: &[u8]) -> Res<(Vec<u8>, usize, Option<u8>)
             let (d, used, channels) = dct(raw)?;
             return Ok((d, used, Some(channels)));
         }
-        "CCITTFaxDecode" => match f.fax {
+        "CCITTFaxDecode" => match &f.fax {
             Some(settings) => fax(raw, settings)?,
             None => return io("CCITTFaxDecode"),
         },
